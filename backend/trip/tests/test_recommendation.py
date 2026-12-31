@@ -42,6 +42,47 @@ def test_rank_routes_sets_caution_when_recommended_route_has_severe_miles():
     assert ranked[0].caution is True
 
 
+def test_rank_routes_breaks_severe_mile_ties_on_fewest_high_miles():
+    fewer_high = summarize_route(
+        "fewer_high",
+        [_cp(RiskLevel.HIGH, 10), _cp(RiskLevel.LOW, 40)],
+        [(0, 0)],
+        50,
+        3000,
+    )
+    more_high = summarize_route(
+        "more_high",
+        [_cp(RiskLevel.HIGH, 30), _cp(RiskLevel.LOW, 20)],
+        [(0, 0)],
+        50,
+        3000,
+    )
+    ranked = rank_routes([more_high, fewer_high])
+    assert ranked[0].route_id == "fewer_high"
+
+
+def test_rank_routes_breaks_severe_and_high_ties_on_lowest_avg_risk():
+    lower_avg_risk = summarize_route(
+        "lower_avg", [_cp(RiskLevel.LOW, 50)], [(0, 0)], 50, 3000
+    )
+    higher_avg_risk = summarize_route(
+        "higher_avg",
+        [_cp(RiskLevel.LOW, 25), _cp(RiskLevel.MODERATE, 25)],
+        [(0, 0)],
+        50,
+        3000,
+    )
+    ranked = rank_routes([higher_avg_risk, lower_avg_risk])
+    assert ranked[0].route_id == "lower_avg"
+
+
+def test_rank_routes_breaks_remaining_ties_on_shortest_travel_time():
+    slower = summarize_route("slower", [_cp(RiskLevel.LOW, 50)], [(0, 0)], 50, 4000)
+    faster = summarize_route("faster", [_cp(RiskLevel.LOW, 50)], [(0, 0)], 50, 3000)
+    ranked = rank_routes([slower, faster])
+    assert ranked[0].route_id == "faster"
+
+
 def test_rank_routes_handles_fewer_than_three_routes():
     single = summarize_route("only", [_cp(RiskLevel.LOW, 10)], [(0, 0)], 10, 600)
     ranked = rank_routes([single])

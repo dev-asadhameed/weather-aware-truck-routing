@@ -53,6 +53,39 @@ def test_search_returns_ranked_routes_for_one_route(mock_geocoder, mock_routes, 
 @patch("trip.views.get_weather_provider")
 @patch("trip.views.get_route_provider")
 @patch("trip.views.get_geocoder")
+def test_search_returns_exactly_one_recommended_route_among_several(
+    mock_geocoder, mock_routes, mock_weather
+):
+    mock_geocoder.return_value = FakeGeocoder(
+        {"Chicago, IL": (41.85, -87.65), "Denver, CO": (39.74, -104.99)}
+    )
+    # Two alternative routes, same geometry -- only the weather differs by
+    # which segment of the fan-out it lands on, but what matters here is that
+    # the view can rank N>1 routes and serialize exactly one as recommended.
+    route = RouteGeometry(
+        coordinates=[(41.85, -87.65), (39.74, -104.99)],
+        segment_distances_m=[1600000.0],
+        segment_durations_s=[57600.0],
+        total_distance_miles=994.2,
+        total_duration_s=57600.0,
+    )
+    mock_routes.return_value = FakeRouteProvider([route, route])
+    mock_weather.return_value = FakeWeatherProvider(
+        WeatherReading(wind_mph=10, rain_in_hr=0, snow_in_hr=0)
+    )
+
+    response = APIClient().post("/api/search/", data=_valid_body(), format="json")
+
+    assert response.status_code == 200
+    routes = response.json()["routes"]
+    assert len(routes) == 2
+    assert sum(1 for r in routes if r["recommended"]) == 1
+
+
+@pytest.mark.django_db
+@patch("trip.views.get_weather_provider")
+@patch("trip.views.get_route_provider")
+@patch("trip.views.get_geocoder")
 def test_search_rejects_origin_equal_to_destination(mock_geocoder, mock_routes, mock_weather):
     mock_geocoder.return_value = FakeGeocoder({"Same City": (41.85, -87.65)})
     # These should never be called -- if the too-close check regresses and this
