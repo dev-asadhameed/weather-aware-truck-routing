@@ -10,6 +10,7 @@ import { TripForm } from "./components/TripForm";
 
 function App() {
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
+  const [departureTime, setDepartureTime] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sliderHour, setSliderHour] = useState(0);
@@ -20,6 +21,8 @@ function App() {
     try {
       const result = await searchTrip(request);
       setRoutes(result);
+      setDepartureTime(request.departure_time);
+      setSliderHour(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -39,7 +42,12 @@ function App() {
         <>
           <RiskLegend />
           <RouteMap routes={routes}>
-            <HeatmapLayer routes={routes} sliderHour={sliderHour} onSliderChange={setSliderHour} />
+            <HeatmapLayer
+              routes={routes}
+              departureTime={departureTime}
+              sliderHour={sliderHour}
+              onSliderChange={setSliderHour}
+            />
           </RouteMap>
           <RouteSummaryPanel routes={routes} />
         </>

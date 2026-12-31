@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Layer, Map, Marker, Popup, Source } from "react-map-gl/mapbox";
+import { useEffect, useRef, useState } from "react";
+import { Layer, Map, Marker, Popup, Source, type MapRef } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 import type { Checkpoint, RouteSummary } from "../api/types";
@@ -18,16 +18,30 @@ const DEFAULT_VIEW_STATE = {
 
 export function RouteMap({ routes, children }: RouteMapProps) {
   const [selected, setSelected] = useState<Checkpoint | null>(null);
+  const mapRef = useRef<MapRef | null>(null);
 
-  const firstCheckpoint = routes[0]?.checkpoints[0];
-  const initialViewState = firstCheckpoint
-    ? { longitude: firstCheckpoint.lon, latitude: firstCheckpoint.lat, zoom: 5 }
-    : DEFAULT_VIEW_STATE;
+  useEffect(() => {
+    const allPoints = routes.flatMap((route) => route.route_geometry);
+    if (!mapRef.current || allPoints.length === 0) {
+      return;
+    }
+
+    const lats = allPoints.map(([lat]) => lat);
+    const lons = allPoints.map(([, lon]) => lon);
+    mapRef.current.fitBounds(
+      [
+        [Math.min(...lons), Math.min(...lats)],
+        [Math.max(...lons), Math.max(...lats)],
+      ],
+      { padding: 60, duration: 0 }
+    );
+  }, [routes]);
 
   return (
     <Map
+      ref={mapRef}
       mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
-      initialViewState={initialViewState}
+      initialViewState={DEFAULT_VIEW_STATE}
       style={{ width: "100%", height: "500px" }}
       mapStyle="mapbox://styles/mapbox/streets-v12"
     >
