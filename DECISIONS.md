@@ -412,3 +412,40 @@ from the country check itself; confirmed true RED (200, not a false 400)
 before re-adding the implementation. Recorded here because it's the same
 category of near-miss as the `RiskLevel.__str__` bug in §7 — a green
 suite that wasn't actually testing what it claimed to.
+
+## 11. Live Debugging — Intermittent 502 on `/api/search/`
+
+After the hosted app was reachable end-to-end, real search requests
+against production started returning `502 {"detail": "The weather
+service is temporarily unavailable"}` while `/api/health/` stayed green.
+
+**The error message itself was undiagnosable.** `SearchView` deliberately
+returns a generic 502 on any `requests.RequestException` from the
+provider calls (§7), so the client never sees the real upstream error —
+correct for not leaking upstream details to a caller, but it also meant
+Render's logs showed nothing but the access-log line for the failed
+request, no traceback. Fixed by adding `logger.exception(...)` in both
+`except requests.RequestException` blocks in `views.py` before returning
+the 502, so the real exception is captured server-side without changing
+what the client sees.
+
+**Root cause, found via the real traceback:** `requests.exceptions.
+HTTPError: 429 Client Error: Too Many Requests` from Open-Meteo. The same
+request against the same Open-Meteo URL returned `200` when run from a
+different machine's IP, confirming this isn't a bug in how we call the
+API — Render's free tier shares outbound IPs across many customers'
+services, and Open-Meteo rate-limits unauthenticated requests per
+source IP. Another tenant sharing that IP can exhaust the quota and
+produce a 429 on a request we'd otherwise make successfully.
+
+**Fix: bounded retry with backoff on 429** in
+`OpenMeteoWeatherProvider._get_with_retry` (`providers/open_meteo.py`) —
+up to 3 retries, honoring the response's `Retry-After` header when
+present and falling back to exponential backoff (1s, 2s, 4s) otherwise.
+This absorbs a transient shared-IP rate limit without hiding a
+persistent one — after `MAX_RETRIES` the `HTTPError` still propagates
+and the client still sees the existing, honest 502. A dedicated
+Open-Meteo API key or a non-shared egress IP (paid Render tier) would
+eliminate the underlying cause entirely but is out of scope for a free-
+tier assessment deployment; noted here as the real production fix if
+this app were to go further.
