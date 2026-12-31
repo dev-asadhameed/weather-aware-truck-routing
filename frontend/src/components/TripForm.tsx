@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { TripSearchRequest } from "../api/types";
 import { validateTripInput, type TripFormErrors } from "../lib/tripValidation";
 import { Button } from "./common/Button";
+import { CityAutocompleteInput } from "./common/CityAutocompleteInput";
 import { FormField } from "./common/FormField";
 
 interface TripFormProps {
@@ -12,6 +13,7 @@ interface TripFormProps {
 
 export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
   const [origin, setOrigin] = useState("");
+  const [originCountry, setOriginCountry] = useState<string | null>(null);
   const [destination, setDestination] = useState("");
   const [departureTime, setDepartureTime] = useState("");
   const [loadWeightLbs, setLoadWeightLbs] = useState(20000);
@@ -41,19 +43,25 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
     <form className="trip-form" onSubmit={handleSubmit}>
       <div className="trip-form-grid">
         <FormField id="trip-origin" label="Origin" error={errors.origin}>
-          <input
+          <CityAutocompleteInput
             id="trip-origin"
             value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
+            onChange={(value) => {
+              setOrigin(value);
+              setOriginCountry(null);
+            }}
+            onSelect={(suggestion) => setOriginCountry(suggestion.countryCode)}
             placeholder="Chicago, IL"
           />
         </FormField>
 
         <FormField id="trip-destination" label="Destination" error={errors.destination}>
-          <input
+          <CityAutocompleteInput
             id="trip-destination"
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onChange={setDestination}
+            onSelect={() => {}}
+            countryFilter={originCountry}
             placeholder="Denver, CO"
           />
         </FormField>
