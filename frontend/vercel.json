@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; connect-src 'self' https://weather-truck-routing-backend.onrender.com https://api.mapbox.com https://events.mapbox.com; img-src 'self' data: https://*.mapbox.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:;"
+          "value": "default-src 'self'; connect-src 'self' https://weather-aware-truck-routing-7ny5.onrender.com https://api.mapbox.com https://events.mapbox.com; img-src 'self' data: https://*.mapbox.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:;"
         },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
