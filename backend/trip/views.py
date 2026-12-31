@@ -1,3 +1,4 @@
+import logging
 import math
 
 import requests
@@ -11,6 +12,8 @@ from trip.recommendation import ClassifiedCheckpoint, rank_routes, summarize_rou
 from trip.risk import classify_risk
 from trip.serializers import RouteSummarySerializer, TripSearchRequestSerializer
 from trip.weather_cache import get_weather_cached
+
+logger = logging.getLogger(__name__)
 
 MINIMUM_TRIP_MILES = 1.0
 EARTH_RADIUS_MILES = 3958.8
@@ -81,6 +84,7 @@ class SearchView(APIView):
 
             route_geometries = get_route_provider().get_routes(origin_point, destination_point)
         except requests.RequestException:
+            logger.exception("Routing/geocoding provider request failed")
             return Response(
                 {"errors": {"detail": "A routing/geocoding service is temporarily unavailable"}},
                 status=502,
@@ -108,6 +112,7 @@ class SearchView(APIView):
         try:
             readings = get_weather_cached(weather_points, get_weather_provider())
         except requests.RequestException:
+            logger.exception("Weather provider request failed")
             return Response(
                 {"errors": {"detail": "The weather service is temporarily unavailable"}},
                 status=502,
