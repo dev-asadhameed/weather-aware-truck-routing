@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import pytest
 import responses
 
+from trip.providers import open_meteo
 from trip.providers.open_meteo import OpenMeteoWeatherProvider
 
 
@@ -53,3 +54,69 @@ def test_requests_wind_speed_in_mph_explicitly():
 
     assert "wind_speed_unit=mph" in responses.calls[0].request.url
     assert readings[0].wind_mph == pytest.approx(31.8)
+
+
+@responses.activate
+def test_clamps_to_last_available_hour_when_eta_exceeds_the_forecast_window():
+    # A long multi-day trip departing near the edge of the 14-day window the
+    # serializer allows can produce an ETA past Open-Meteo's 16-day forecast.
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json={
+            "hourly": {
+                "time": ["2026-01-01T00:00", "2026-01-01T01:00"],
+                "wind_speed_10m": [10.0, 20.0],
+                "rain": [0.0, 0.0],
+                "snowfall": [0.0, 0.0],
+            }
+        },
+        status=200,
+    )
+    provider = OpenMeteoWeatherProvider()
+    far_future_eta = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    readings = provider.get_forecast([(41.85, -87.65, far_future_eta)])
+
+    assert len(readings) == 1
+    assert readings[0].wind_mph == pytest.approx(20.0)  # clamped to the last hour, not an error
+
+
+@responses.activate
+def test_chunks_requests_so_the_url_never_grows_unbounded(monkeypatch):
+    # A long, dense route (e.g. a 10-mile interval on a cross-country trip)
+    # can produce hundreds of distinct locations; one all-in-one GET risks a
+    # URL-too-long rejection. Force a tiny chunk size to test the splitting
+    # logic without constructing hundreds of fake points.
+    monkeypatch.setattr(open_meteo, "LOCATION_CHUNK_SIZE", 2)
+
+    def make_hourly_response(wind_values):
+        return {
+            "hourly": {
+                "time": ["2026-01-01T00:00"],
+                "wind_speed_10m": wind_values,
+                "rain": [0.0] * len(wind_values),
+                "snowfall": [0.0] * len(wind_values),
+            }
+        }
+
+    # 3 distinct locations, chunk size 2 -> expect 2 requests (2 locations, then 1)
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json=[make_hourly_response([10.0]), make_hourly_response([20.0])],
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json=make_hourly_response([30.0]),
+        status=200,
+    )
+
+    provider = OpenMeteoWeatherProvider()
+    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+    points = [(10.0, -10.0, eta), (20.0, -20.0, eta), (30.0, -30.0, eta)]
+    readings = provider.get_forecast(points)
+
+    assert len(responses.calls) == 2
+    assert [r.wind_mph for r in readings] == [10.0, 20.0, 30.0]
