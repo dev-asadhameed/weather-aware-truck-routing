@@ -96,6 +96,7 @@ contain real values):
 | Platform | Variable | Value |
 |---|---|---|
 | Render | `MAPBOX_API_TOKEN` | your Mapbox token |
+| Render | `OPEN_METEO_API_KEY` | your Open-Meteo API key (optional — see `DECISIONS.md` §11; without it, the free keyless endpoint is used, which rate-limits per source IP) |
 | Render | `FRONTEND_ORIGIN` | the real Vercel production URL |
 | Render | `ALLOWED_HOSTS` | the Render service's own hostname, e.g. `weather-truck-routing-backend.onrender.com` — with `DEBUG=False` and this unset, every request 400s |
 | Render | `DJANGO_SETTINGS_MODULE`, `DJANGO_SECRET_KEY`, `DATABASE_URL` | auto-set by `render.yaml` (`value`/`generateValue`/`fromDatabase`) — no manual action needed |

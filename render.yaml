@@ -18,6 +18,8 @@ services:
         generateValue: true
       - key: MAPBOX_API_TOKEN
         sync: false
+      - key: OPEN_METEO_API_KEY
+        sync: false
       - key: FRONTEND_ORIGIN
         sync: false
       - key: ALLOWED_HOSTS

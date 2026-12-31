@@ -468,3 +468,20 @@ lesson generalizes: a retry/backoff fix changes a request's worst-case
 latency, and that latency has to be checked against every timeout in the
 chain (gunicorn, not just the HTTP client), not just against whether the
 retry logic is "correct" in isolation.
+
+**Final fix: an Open-Meteo API key.** The retry/backoff above makes a
+transient 429 survivable, but re-testing live afterward showed the
+shared-IP rate limit on Render's free tier is not always transient — a
+real search request can keep 429ing for an extended window if other
+tenants on the same IP are also active, which the retry's bounded budget
+is deliberately too small to wait out (see §11 above — that's the
+whole point of capping it). The actual fix for the root cause is
+`OpenMeteoWeatherProvider` accepting an optional `api_key`
+(`providers_factory.get_weather_provider` reads it from
+`settings.OPEN_METEO_API_KEY`); when set, requests go to
+`customer-api.open-meteo.com` with `apikey=...` instead of the free
+`api.open-meteo.com`, which rate-limits per API key/account rather than
+per source IP — isolating us from other Render tenants entirely. Kept
+optional (`OPEN_METEO_API_KEY` unset → falls back to the free endpoint)
+so local development and tests need no account/key at all; only the
+hosted deployment needs one configured.

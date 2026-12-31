@@ -5,6 +5,8 @@ import requests
 
 from trip.providers.base import WeatherReading
 
+FREE_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+CUSTOMER_FORECAST_URL = "https://customer-api.open-meteo.com/v1/forecast"
 REQUEST_TIMEOUT_S = 10
 MM_PER_INCH = 25.4
 CM_PER_INCH = 2.54
@@ -15,23 +17,32 @@ MAX_RETRY_DELAY_S = 5.0
 
 
 class OpenMeteoWeatherProvider:
+    def __init__(self, api_key: str | None = None):
+        # The free, keyless endpoint rate-limits per source IP -- fine
+        # locally, but Render's free tier shares outbound IPs across
+        # tenants, so another tenant's traffic can trip it for us too (see
+        # DECISIONS.md §11). An API key moves rate limiting to the account
+        # instead, which isolates us from that shared-IP noise.
+        self.api_key = api_key
+
     def get_forecast(self, points: list[tuple[float, float, datetime]]) -> list[WeatherReading]:
         rounded_points = [(round(lat, 2), round(lon, 2)) for lat, lon, _ in points]
         unique_locations = list(dict.fromkeys(rounded_points))
 
+        url = CUSTOMER_FORECAST_URL if self.api_key else FREE_FORECAST_URL
         hourly_by_location = {}
         for start in range(0, len(unique_locations), LOCATION_CHUNK_SIZE):
             chunk = unique_locations[start : start + LOCATION_CHUNK_SIZE]
-            response = self._get_with_retry(
-                "https://api.open-meteo.com/v1/forecast",
-                params={
-                    "latitude": ",".join(str(lat) for lat, _ in chunk),
-                    "longitude": ",".join(str(lon) for _, lon in chunk),
-                    "hourly": "wind_speed_10m,rain,snowfall",
-                    "wind_speed_unit": "mph",
-                    "forecast_days": 16,
-                },
-            )
+            params = {
+                "latitude": ",".join(str(lat) for lat, _ in chunk),
+                "longitude": ",".join(str(lon) for _, lon in chunk),
+                "hourly": "wind_speed_10m,rain,snowfall",
+                "wind_speed_unit": "mph",
+                "forecast_days": 16,
+            }
+            if self.api_key:
+                params["apikey"] = self.api_key
+            response = self._get_with_retry(url, params)
             data = response.json()
             location_payloads = data if isinstance(data, list) else [data]
             hourly_by_location.update(
