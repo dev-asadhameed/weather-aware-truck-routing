@@ -1,0 +1,39 @@
+import pytest
+
+from trip.risk import RiskLevel, classify_risk
+
+
+@pytest.mark.parametrize(
+    "wind,rain,snow,load,expected",
+    [
+        (10, 0, 0, 10000, RiskLevel.LOW),
+        (24.9, 0, 0, 10000, RiskLevel.LOW),
+        (25, 0, 0, 10000, RiskLevel.MODERATE),
+        (34.9, 0, 0, 10000, RiskLevel.MODERATE),
+        (35, 0, 0, 10000, RiskLevel.HIGH),
+        (44.9, 0, 0, 10000, RiskLevel.HIGH),
+        (45, 0, 0, 10000, RiskLevel.SEVERE),
+        (54.9, 0, 0, 10000, RiskLevel.SEVERE),
+        (55, 0, 0, 10000, RiskLevel.NO_TRAVEL),
+        (0, 0.09, 0, 10000, RiskLevel.LOW),
+        (0, 0.10, 0, 10000, RiskLevel.MODERATE),
+        (0, 0.25, 0, 10000, RiskLevel.HIGH),
+        (0, 0.50, 0, 10000, RiskLevel.SEVERE),
+        (0, 1.00, 0, 10000, RiskLevel.SEVERE),  # inclusive top of Severe
+        (0, 1.01, 0, 10000, RiskLevel.NO_TRAVEL),
+        (0, 0, 0.49, 10000, RiskLevel.LOW),
+        (0, 0, 0.5, 10000, RiskLevel.MODERATE),
+        (0, 0, 1.0, 10000, RiskLevel.HIGH),
+        (0, 0, 2.0, 10000, RiskLevel.SEVERE),
+        (0, 0, 3.0, 10000, RiskLevel.SEVERE),  # inclusive top of Severe
+        (0, 0, 3.01, 10000, RiskLevel.NO_TRAVEL),
+        (45, 0, 0, 30000, RiskLevel.SEVERE),  # wind band alone, no escalation (load == 30000, not >)
+        (45, 0, 0, 30001, RiskLevel.NO_TRAVEL),  # escalates
+        (35, 0, 0, 40000, RiskLevel.HIGH),  # wind band alone, no escalation (load == 40000, not >)
+        (35, 0, 0, 40001, RiskLevel.SEVERE),  # escalates
+        (56, 0, 0, 1, RiskLevel.NO_TRAVEL),  # >=55 is No Travel regardless of load
+        (35, 1.01, 0, 40001, RiskLevel.NO_TRAVEL),  # rain alone already worse than wind escalation; never downgrades
+    ],
+)
+def test_classify_risk(wind, rain, snow, load, expected):
+    assert classify_risk(wind, rain, snow, load) == expected
