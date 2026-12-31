@@ -4,6 +4,22 @@ from trip.risk import RiskLevel, classify_risk
 
 
 @pytest.mark.parametrize(
+    "level,expected",
+    [
+        (RiskLevel.LOW, "Low"),
+        (RiskLevel.MODERATE, "Moderate"),
+        (RiskLevel.HIGH, "High"),
+        (RiskLevel.SEVERE, "Severe"),
+        (RiskLevel.NO_TRAVEL, "No Travel"),
+    ],
+)
+def test_str_returns_the_brief_wording_not_the_enum_repr(level, expected):
+    # DRF's CharField (and anything else calling str()) must see "Low", not
+    # "RiskLevel.LOW" — Enum.__str__ shadows the str mixin by default.
+    assert str(level) == expected
+
+
+@pytest.mark.parametrize(
     "wind,rain,snow,load,expected",
     [
         (10, 0, 0, 10000, RiskLevel.LOW),

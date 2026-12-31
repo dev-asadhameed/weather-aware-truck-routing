@@ -8,6 +8,9 @@ class RiskLevel(str, Enum):
     SEVERE = "Severe"
     NO_TRAVEL = "No Travel"
 
+    def __str__(self) -> str:
+        return self.value
+
 
 RISK_ORDER = [
     RiskLevel.LOW,
