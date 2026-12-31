@@ -109,6 +109,11 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
+          {errors.interval_miles && (
+            <span className="field-error" role="alert">
+              {errors.interval_miles}
+            </span>
+          )}
         </div>
       </div>
 
