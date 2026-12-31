@@ -136,6 +136,39 @@ body {
   outline-offset: 1px;
 }
 
+.autocomplete {
+  position: relative;
+}
+
+.autocomplete-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.autocomplete-list li {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.autocomplete-list li:hover,
+.autocomplete-item-active {
+  background: var(--bg);
+}
+
 .field-error {
   color: var(--danger);
   font-size: 13px;
@@ -146,23 +179,23 @@ body {
   justify-content: flex-end;
 }
 
-button {
+.btn {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  border: none;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: var(--space-3) var(--space-5);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: #ffffff;
+  color: #000000;
   transition: background-color 0.15s ease;
 }
 
-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+.btn:hover:not(:disabled) {
+  background: #e9e9e9;
 }
 
-button:disabled {
+.btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

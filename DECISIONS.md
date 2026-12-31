@@ -322,3 +322,82 @@ Internal planning documents that guided the build (a design doc covering
 every item in §3 and §6 in more detail, and a 24-task TDD implementation
 plan) were used as working documents during development but are not
 included in this repository — their substance is captured above.
+
+## 10. Post-Merge Iteration (UI polish, autocomplete, country rule)
+
+After the initial implementation was reviewed and merged into `develop`,
+a second round of work landed on `feature/city-autocomplete-and-validation-parity`,
+driven by actual visual/usability feedback on the hosted deployment
+(screenshots of the real running app, not just code review):
+
+**UI styling pass.** The first hosted screenshot showed labels and inputs
+crammed together with no spacing — `index.css` was still the unmodified
+Vite template stylesheet, styled for a landing page that no longer
+existed in this app. Replaced it with a real design system (spacing/color
+tokens, light+dark palettes), restructured the trip form into labeled
+fields in a responsive grid, and styled the route summary cards and risk
+legend consistently. This was flagged as a deferred "Minor" in the final
+review (§7) and is now fixed.
+
+**Frontend/backend validation parity.** Audited `validateTripInput`
+(frontend) against `TripSearchRequestSerializer` (backend) and found 3
+real gaps: no max load weight (backend caps at 200,000 lbs), no max
+departure-time window (backend caps at 14 days out), and no
+`interval_miles` choice restriction on the frontend. Fixed all three so a
+client can no longer submit a value the backend would reject anyway.
+
+**Frontend validation moved to Zod.** `validateTripInput` was a
+hand-rolled set of if-checks; replaced with a Zod schema on request,
+keeping the exact same `validateTripInput(input) -> TripFormErrors`
+signature so nothing calling it had to change. All existing tests pass
+unchanged against the new implementation.
+
+**Search call moved to React Query.** `App`'s manual
+`useState(loading/error) + try/catch` around `searchTrip` was replaced
+with `@tanstack/react-query`'s `useMutation` on request, for standard
+data-fetching state management (`isPending`/`isError`/`data`) instead of
+hand-rolled equivalents.
+
+**Shared components extracted.** `Button` and `FormField` were pulled out
+of `TripForm` into `components/common/` so button styling/disabled-state
+and the label+input+error layout live in one place rather than being
+duplicated per field — also on request, after noticing the form had no
+reusable primitives despite five near-identical fields.
+
+**City autocomplete.** Origin and destination are now
+`CityAutocompleteInput` (debounced 300ms, 2-character minimum) querying
+Mapbox's geocoding autocomplete — the same provider already used
+server-side, so no new API dependency.
+
+**Origin/destination restricted to the same country.** This product is
+for domestic trucking, so a cross-country trip is treated as invalid, not
+just unusual. Decided and enforced in two places, deliberately:
+- **Backend (authoritative):** `Geocoder.geocode()` now returns a
+  `GeocodeResult(lat, lon, country_code)` instead of a bare tuple, with
+  `country_code` parsed from Mapbox's response context. `SearchView`
+  rejects the request with a 400 if origin and destination resolve to
+  different countries (skipped, not blocked, if either country is
+  unknown — missing geocoding metadata shouldn't block a trip).
+- **Frontend (UX nudge, not enforcement):** once an origin is selected,
+  destination's autocomplete suggestions are filtered to that country via
+  Mapbox's own `country` parameter, so the restriction is discoverable
+  before submit instead of only surfacing as a 400 after.
+A client-only restriction was deliberately rejected as insufficient — the
+frontend narrows *suggestions*, but someone can still type an unlisted
+destination by hand, so the rule only actually holds if the backend
+enforces it independently. This mirrors the project's standing rule from
+§7: never trust a client-only check for a real business rule.
+
+**A real TDD process slip, caught by verifying rather than assuming.**
+While adding the cross-country rejection test, the implementation had
+already been written before the test (a one-off deviation from the
+project's red-green discipline). Verifying it honestly — temporarily
+removing the check and re-running the test — revealed the test was a
+*false positive*: it passed with or without the check, because it reused
+an empty `FakeRouteProvider` that independently triggers the existing
+"no route found" 400 through a different code path. Fixed by giving the
+test a real, non-empty route and weather fake, so a 400 could only come
+from the country check itself; confirmed true RED (200, not a false 400)
+before re-adding the implementation. Recorded here because it's the same
+category of near-miss as the `RiskLevel.__str__` bug in §7 — a green
+suite that wasn't actually testing what it claimed to.

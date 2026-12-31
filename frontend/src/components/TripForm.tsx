@@ -2,6 +2,9 @@ import { useState } from "react";
 
 import type { TripSearchRequest } from "../api/types";
 import { validateTripInput, type TripFormErrors } from "../lib/tripValidation";
+import { Button } from "./common/Button";
+import { CityAutocompleteInput } from "./common/CityAutocompleteInput";
+import { FormField } from "./common/FormField";
 
 interface TripFormProps {
   onSubmit: (request: TripSearchRequest) => void;
@@ -10,6 +13,7 @@ interface TripFormProps {
 
 export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
   const [origin, setOrigin] = useState("");
+  const [originCountry, setOriginCountry] = useState<string | null>(null);
   const [destination, setDestination] = useState("");
   const [departureTime, setDepartureTime] = useState("");
   const [loadWeightLbs, setLoadWeightLbs] = useState(20000);
@@ -38,68 +42,53 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
   return (
     <form className="trip-form" onSubmit={handleSubmit}>
       <div className="trip-form-grid">
-        <div className="field">
-          <label htmlFor="trip-origin">Origin</label>
-          <input
+        <FormField id="trip-origin" label="Origin" error={errors.origin}>
+          <CityAutocompleteInput
             id="trip-origin"
             value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
+            onChange={(value) => {
+              setOrigin(value);
+              setOriginCountry(null);
+            }}
+            onSelect={(suggestion) => setOriginCountry(suggestion.countryCode)}
             placeholder="Chicago, IL"
           />
-          {errors.origin && (
-            <span className="field-error" role="alert">
-              {errors.origin}
-            </span>
-          )}
-        </div>
+        </FormField>
 
-        <div className="field">
-          <label htmlFor="trip-destination">Destination</label>
-          <input
+        <FormField id="trip-destination" label="Destination" error={errors.destination}>
+          <CityAutocompleteInput
             id="trip-destination"
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onChange={setDestination}
+            onSelect={() => {}}
+            countryFilter={originCountry}
             placeholder="Denver, CO"
           />
-          {errors.destination && (
-            <span className="field-error" role="alert">
-              {errors.destination}
-            </span>
-          )}
-        </div>
+        </FormField>
 
-        <div className="field">
-          <label htmlFor="trip-departure">Departure time</label>
+        <FormField id="trip-departure" label="Departure time" error={errors.departure_time}>
           <input
             id="trip-departure"
             type="datetime-local"
             value={departureTime}
             onChange={(e) => setDepartureTime(e.target.value)}
           />
-          {errors.departure_time && (
-            <span className="field-error" role="alert">
-              {errors.departure_time}
-            </span>
-          )}
-        </div>
+        </FormField>
 
-        <div className="field">
-          <label htmlFor="trip-load-weight">Load weight (lbs)</label>
+        <FormField id="trip-load-weight" label="Load weight (lbs)" error={errors.load_weight_lbs}>
           <input
             id="trip-load-weight"
             type="number"
             value={loadWeightLbs}
             onChange={(e) => setLoadWeightLbs(Number(e.target.value))}
           />
-          {errors.load_weight_lbs && (
-            <span className="field-error" role="alert">
-              {errors.load_weight_lbs}
-            </span>
-          )}
-        </div>
+        </FormField>
 
-        <div className="field">
-          <label htmlFor="trip-interval">Checkpoint interval (miles)</label>
+        <FormField
+          id="trip-interval"
+          label="Checkpoint interval (miles)"
+          error={errors.interval_miles}
+        >
           <select
             id="trip-interval"
             value={intervalMiles}
@@ -109,13 +98,13 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
-        </div>
+        </FormField>
       </div>
 
       <div className="trip-form-actions">
-        <button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting}>
           {submitting ? "Finding routes…" : "Find routes"}
-        </button>
+        </Button>
       </div>
     </form>
   );

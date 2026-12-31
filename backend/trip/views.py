@@ -56,13 +56,30 @@ class SearchView(APIView):
                     status=400,
                 )
 
-            if _haversine_miles(origin, destination) < MINIMUM_TRIP_MILES:
+            if (
+                origin.country_code
+                and destination.country_code
+                and origin.country_code != destination.country_code
+            ):
+                return Response(
+                    {
+                        "errors": {
+                            "destination": "Destination must be in the same country as origin"
+                        }
+                    },
+                    status=400,
+                )
+
+            origin_point = (origin.lat, origin.lon)
+            destination_point = (destination.lat, destination.lon)
+
+            if _haversine_miles(origin_point, destination_point) < MINIMUM_TRIP_MILES:
                 return Response(
                     {"errors": {"origin": "origin and destination are too close together"}},
                     status=400,
                 )
 
-            route_geometries = get_route_provider().get_routes(origin, destination)
+            route_geometries = get_route_provider().get_routes(origin_point, destination_point)
         except requests.RequestException:
             return Response(
                 {"errors": {"detail": "A routing/geocoding service is temporarily unavailable"}},
