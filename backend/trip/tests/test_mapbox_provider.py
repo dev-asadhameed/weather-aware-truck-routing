@@ -1,6 +1,7 @@
 import pytest
 import responses
 
+from trip.providers.base import GeocodingError
 from trip.providers.mapbox import MapboxGeocoder, MapboxRouteProvider
 
 
@@ -15,6 +16,19 @@ def test_geocode_returns_lat_lon():
     geocoder = MapboxGeocoder(api_token="test-token")
     lat, lon = geocoder.geocode("Chicago")
     assert (lat, lon) == (41.85, -87.65)
+
+
+@responses.activate
+def test_geocode_raises_geocoding_error_when_no_match():
+    responses.add(
+        responses.GET,
+        "https://api.mapbox.com/geocoding/v5/mapbox.places/NotARealPlaceAnywhere.json",
+        json={"features": []},
+        status=200,
+    )
+    geocoder = MapboxGeocoder(api_token="test-token")
+    with pytest.raises(GeocodingError):
+        geocoder.geocode("NotARealPlaceAnywhere")
 
 
 @responses.activate

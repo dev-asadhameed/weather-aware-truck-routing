@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from trip.providers.base import RouteGeometry, WeatherReading
+from trip.providers.base import GeocodingError, RouteGeometry, WeatherReading
 
 
 class FakeGeocoder:
@@ -8,6 +8,8 @@ class FakeGeocoder:
         self.fixed = fixed
 
     def geocode(self, address: str) -> tuple[float, float]:
+        if address not in self.fixed:
+            raise GeocodingError(f"Could not find a location for '{address}'")
         return self.fixed[address]
 
 

@@ -2,7 +2,7 @@ from urllib.parse import quote
 
 import requests
 
-from trip.providers.base import RouteGeometry
+from trip.providers.base import GeocodingError, RouteGeometry
 
 REQUEST_TIMEOUT_S = 10
 METERS_PER_MILE = 1609.34
@@ -18,7 +18,10 @@ class MapboxGeocoder:
             url, params={"access_token": self.api_token}, timeout=REQUEST_TIMEOUT_S
         )
         response.raise_for_status()
-        lon, lat = response.json()["features"][0]["center"]
+        features = response.json()["features"]
+        if not features:
+            raise GeocodingError(f"Could not find a location for '{address}'")
+        lon, lat = features[0]["center"]
         return (lat, lon)
 
 

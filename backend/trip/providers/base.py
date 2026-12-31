@@ -3,6 +3,14 @@ from datetime import datetime
 from typing import Protocol
 
 
+class GeocodingError(Exception):
+    """Raised when an address can't be resolved to a location."""
+
+
+class RoutingError(Exception):
+    """Raised when no drivable route exists between two points."""
+
+
 @dataclass
 class RouteGeometry:
     coordinates: list[tuple[float, float]]

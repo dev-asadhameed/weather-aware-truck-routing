@@ -50,9 +50,18 @@ def test_search_returns_ranked_routes_for_one_route(mock_geocoder, mock_routes, 
 
 
 @pytest.mark.django_db
+@patch("trip.views.get_weather_provider")
+@patch("trip.views.get_route_provider")
 @patch("trip.views.get_geocoder")
-def test_search_rejects_origin_equal_to_destination(mock_geocoder):
+def test_search_rejects_origin_equal_to_destination(mock_geocoder, mock_routes, mock_weather):
     mock_geocoder.return_value = FakeGeocoder({"Same City": (41.85, -87.65)})
+    # These should never be called -- if the too-close check regresses and this
+    # test falls through to them, a FakeRouteProvider/FakeWeatherProvider fails
+    # loudly instead of a real Mapbox/Open-Meteo call happening in CI.
+    mock_routes.return_value = FakeRouteProvider([])
+    mock_weather.return_value = FakeWeatherProvider(
+        WeatherReading(wind_mph=0, rain_in_hr=0, snow_in_hr=0)
+    )
     body = _valid_body()
     body["origin"] = body["destination"] = "Same City"
     response = APIClient().post("/api/search/", data=body, format="json")
@@ -62,3 +71,39 @@ def test_search_rejects_origin_equal_to_destination(mock_geocoder):
 def test_search_rejects_invalid_payload():
     response = APIClient().post("/api/search/", data={"origin": "x"}, format="json")
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+@patch("trip.views.get_geocoder")
+def test_search_returns_400_when_origin_cannot_be_geocoded(mock_geocoder):
+    mock_geocoder.return_value = FakeGeocoder({"Denver, CO": (39.74, -104.99)})
+    response = APIClient().post("/api/search/", data=_valid_body(), format="json")
+    assert response.status_code == 400
+    assert "origin" in response.json()["errors"]
+
+
+@pytest.mark.django_db
+@patch("trip.views.get_route_provider")
+@patch("trip.views.get_geocoder")
+def test_search_returns_400_when_no_route_exists(mock_geocoder, mock_routes):
+    mock_geocoder.return_value = FakeGeocoder(
+        {"Chicago, IL": (41.85, -87.65), "Denver, CO": (39.74, -104.99)}
+    )
+    mock_routes.return_value = FakeRouteProvider([])  # Mapbox's NoRoute case
+    response = APIClient().post("/api/search/", data=_valid_body(), format="json")
+    assert response.status_code == 400
+    assert "destination" in response.json()["errors"]
+
+
+@pytest.mark.django_db
+@patch("trip.views.get_geocoder")
+def test_search_returns_502_on_upstream_failure(mock_geocoder):
+    class ExplodingGeocoder:
+        def geocode(self, address):
+            import requests
+
+            raise requests.ConnectionError("upstream is down")
+
+    mock_geocoder.return_value = ExplodingGeocoder()
+    response = APIClient().post("/api/search/", data=_valid_body(), format="json")
+    assert response.status_code == 502

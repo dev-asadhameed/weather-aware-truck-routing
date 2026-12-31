@@ -1,9 +1,11 @@
 import math
 
+import requests
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from trip.checkpoints import generate_checkpoints
+from trip.providers.base import GeocodingError
 from trip.providers_factory import get_geocoder, get_route_provider, get_weather_provider
 from trip.recommendation import ClassifiedCheckpoint, rank_routes, summarize_route
 from trip.risk import classify_risk
@@ -37,17 +39,41 @@ class SearchView(APIView):
             return Response({"errors": request_serializer.errors}, status=400)
 
         data = request_serializer.validated_data
-        geocoder = get_geocoder()
-        origin = geocoder.geocode(data["origin"])
-        destination = geocoder.geocode(data["destination"])
 
-        if _haversine_miles(origin, destination) < MINIMUM_TRIP_MILES:
+        try:
+            geocoder = get_geocoder()
+            try:
+                origin = geocoder.geocode(data["origin"])
+            except GeocodingError:
+                return Response(
+                    {"errors": {"origin": f"Could not find '{data['origin']}'"}}, status=400
+                )
+            try:
+                destination = geocoder.geocode(data["destination"])
+            except GeocodingError:
+                return Response(
+                    {"errors": {"destination": f"Could not find '{data['destination']}'"}},
+                    status=400,
+                )
+
+            if _haversine_miles(origin, destination) < MINIMUM_TRIP_MILES:
+                return Response(
+                    {"errors": {"origin": "origin and destination are too close together"}},
+                    status=400,
+                )
+
+            route_geometries = get_route_provider().get_routes(origin, destination)
+        except requests.RequestException:
             return Response(
-                {"errors": {"origin": "origin and destination are too close together"}},
-                status=400,
+                {"errors": {"detail": "A routing/geocoding service is temporarily unavailable"}},
+                status=502,
             )
 
-        route_geometries = get_route_provider().get_routes(origin, destination)
+        if not route_geometries:
+            return Response(
+                {"errors": {"destination": "No drivable route was found between these locations"}},
+                status=400,
+            )
 
         routes_checkpoints = [
             generate_checkpoints(
@@ -62,7 +88,13 @@ class SearchView(APIView):
 
         all_checkpoints = [cp for checkpoints in routes_checkpoints for cp in checkpoints]
         weather_points = [(cp.lat, cp.lon, cp.eta) for cp in all_checkpoints]
-        readings = get_weather_cached(weather_points, get_weather_provider())
+        try:
+            readings = get_weather_cached(weather_points, get_weather_provider())
+        except requests.RequestException:
+            return Response(
+                {"errors": {"detail": "The weather service is temporarily unavailable"}},
+                status=502,
+            )
         readings_by_checkpoint = dict(zip((id(cp) for cp in all_checkpoints), readings))
 
         summaries = []
