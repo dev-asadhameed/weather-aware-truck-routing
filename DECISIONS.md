@@ -440,12 +440,31 @@ produce a 429 on a request we'd otherwise make successfully.
 
 **Fix: bounded retry with backoff on 429** in
 `OpenMeteoWeatherProvider._get_with_retry` (`providers/open_meteo.py`) —
-up to 3 retries, honoring the response's `Retry-After` header when
-present and falling back to exponential backoff (1s, 2s, 4s) otherwise.
-This absorbs a transient shared-IP rate limit without hiding a
-persistent one — after `MAX_RETRIES` the `HTTPError` still propagates
-and the client still sees the existing, honest 502. A dedicated
-Open-Meteo API key or a non-shared egress IP (paid Render tier) would
-eliminate the underlying cause entirely but is out of scope for a free-
-tier assessment deployment; noted here as the real production fix if
-this app were to go further.
+retries, honoring the response's `Retry-After` header when present and
+falling back to exponential backoff otherwise. This absorbs a transient
+shared-IP rate limit without hiding a persistent one — after
+`MAX_RETRIES` the `HTTPError` still propagates and the client still sees
+the existing, honest 502. A dedicated Open-Meteo API key or a non-shared
+egress IP (paid Render tier) would eliminate the underlying cause
+entirely but is out of scope for a free-tier assessment deployment;
+noted here as the real production fix if this app were to go further.
+
+**Second-order bug introduced by that fix, caught the same way.** The
+first version retried 3 times with uncapped backoff (1s/2s/4s) and
+trusted `Retry-After` verbatim. Re-testing live after deploying it
+produced a *new* failure: a raw, unhandled-error HTML page (not our JSON
+502) from a request that took over 30 seconds. The real traceback
+(visible now thanks to the §11 logging fix) showed gunicorn's own
+`WORKER TIMEOUT` firing *inside* `time.sleep(delay)` — gunicorn's sync
+worker has a 30s default request timeout, and the retry backoff had
+pushed total request time past it, so gunicorn killed the worker
+mid-request before our own 502 handling ever got a chance to run.
+Fixed by: capping the retry delay at `MAX_RETRY_DELAY_S` regardless of
+source (our own backoff or an untrusted `Retry-After` value, which could
+otherwise ask us to sleep arbitrarily long), lowering `MAX_RETRIES` from
+3 to 2 to shrink the worst case, and raising gunicorn's own
+`--timeout` to 90s in `render.yaml`'s `startCommand` for headroom. The
+lesson generalizes: a retry/backoff fix changes a request's worst-case
+latency, and that latency has to be checked against every timeout in the
+chain (gunicorn, not just the HTTP client), not just against whether the
+retry logic is "correct" in isolation.
