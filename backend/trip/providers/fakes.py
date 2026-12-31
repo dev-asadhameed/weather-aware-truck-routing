@@ -1,0 +1,33 @@
+from datetime import datetime
+
+from trip.providers.base import RouteGeometry, WeatherReading
+
+
+class FakeGeocoder:
+    def __init__(self, fixed: dict[str, tuple[float, float]]):
+        self.fixed = fixed
+
+    def geocode(self, address: str) -> tuple[float, float]:
+        return self.fixed[address]
+
+
+class FakeRouteProvider:
+    def __init__(self, routes: list[RouteGeometry]):
+        self.routes = routes
+
+    def get_routes(
+        self, origin: tuple[float, float], destination: tuple[float, float]
+    ) -> list[RouteGeometry]:
+        return self.routes
+
+
+class FakeWeatherProvider:
+    def __init__(self, reading: WeatherReading | list[WeatherReading]):
+        self.reading = reading
+        self.call_count = 0
+
+    def get_forecast(self, points: list[tuple[float, float, datetime]]) -> list[WeatherReading]:
+        self.call_count += 1
+        if isinstance(self.reading, list):
+            return [self.reading[i % len(self.reading)] for i in range(len(points))]
+        return [self.reading for _ in points]
