@@ -183,6 +183,39 @@ def test_retry_delay_honors_retry_after_header(monkeypatch):
 
 
 @responses.activate
+def test_retry_delay_is_capped_even_with_a_larger_retry_after_header(monkeypatch):
+    # A large Retry-After (or a late exponential-backoff step) must not be
+    # allowed to outlast gunicorn's request timeout -- better to fail fast
+    # with the existing honest 502 than have the worker killed mid-sleep.
+    sleep_calls = []
+    monkeypatch.setattr(open_meteo.time, "sleep", sleep_calls.append)
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        status=429,
+        headers={"Retry-After": "30"},
+    )
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json={
+            "hourly": {
+                "time": ["2026-01-01T00:00"],
+                "wind_speed_10m": [15.0],
+                "rain": [0.0],
+                "snowfall": [0.0],
+            }
+        },
+        status=200,
+    )
+    provider = OpenMeteoWeatherProvider()
+    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+    provider.get_forecast([(41.85, -87.65, eta)])
+
+    assert sleep_calls == [open_meteo.MAX_RETRY_DELAY_S]
+
+
+@responses.activate
 def test_gives_up_after_max_retries_on_429(monkeypatch):
     monkeypatch.setattr(open_meteo.time, "sleep", lambda _seconds: None)
     for _ in range(open_meteo.MAX_RETRIES + 1):

@@ -9,8 +9,9 @@ REQUEST_TIMEOUT_S = 10
 MM_PER_INCH = 25.4
 CM_PER_INCH = 2.54
 LOCATION_CHUNK_SIZE = 100
-MAX_RETRIES = 3
+MAX_RETRIES = 2
 RETRY_BACKOFF_BASE_S = 1.0
+MAX_RETRY_DELAY_S = 5.0
 
 
 class OpenMeteoWeatherProvider:
@@ -63,7 +64,10 @@ class OpenMeteoWeatherProvider:
                 return response
             retry_after = response.headers.get("Retry-After")
             delay = float(retry_after) if retry_after else RETRY_BACKOFF_BASE_S * (2**attempt)
-            time.sleep(delay)
+            # Cap regardless of source (our own backoff or a server-supplied
+            # Retry-After) so a slow retry can never outlast gunicorn's
+            # request timeout and turn a clean 502 into a killed worker.
+            time.sleep(min(delay, MAX_RETRY_DELAY_S))
         raise AssertionError("unreachable")  # pragma: no cover
 
     @staticmethod
