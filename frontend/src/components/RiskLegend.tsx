@@ -5,17 +5,12 @@ const RISK_LEVELS: RiskLevel[] = ["Low", "Moderate", "High", "Severe", "No Trave
 
 export function RiskLegend() {
   return (
-    <ul style={{ listStyle: "none", display: "flex", gap: 12, padding: 0 }}>
+    <ul className="legend">
       {RISK_LEVELS.map((level) => (
-        <li key={level} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        <li key={level}>
           <span
-            style={{
-              display: "inline-block",
-              width: 12,
-              height: 12,
-              borderRadius: "50%",
-              backgroundColor: riskColor(level),
-            }}
+            className="legend-swatch"
+            style={{ backgroundColor: riskColor(level) }}
           />
           {level}
         </li>

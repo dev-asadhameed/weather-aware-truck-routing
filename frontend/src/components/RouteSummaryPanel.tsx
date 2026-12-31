@@ -1,5 +1,4 @@
 import type { RouteSummary } from "../api/types";
-import { riskColor } from "../lib/riskColor";
 import { cautionMessage } from "../lib/recommendationDisplay";
 
 interface RouteSummaryPanelProps {
@@ -14,7 +13,7 @@ function formatDuration(totalSeconds: number): string {
 
 export function RouteSummaryPanel({ routes }: RouteSummaryPanelProps) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="route-summary-list">
       {routes.map((route) => {
         const arrivalEta = route.checkpoints[route.checkpoints.length - 1]?.eta;
         const banner = cautionMessage(route);
@@ -22,22 +21,39 @@ export function RouteSummaryPanel({ routes }: RouteSummaryPanelProps) {
         return (
           <div
             key={route.route_id}
-            style={{
-              border: route.recommended ? "2px solid #1565c0" : "1px solid #ccc",
-              borderRadius: 8,
-              padding: 12,
-            }}
+            className={`route-card${route.recommended ? " route-card-recommended" : ""}`}
           >
-            {route.recommended && <strong>Recommended route</strong>}
-            {banner && (
-              <div style={{ color: riskColor("Severe"), fontWeight: "bold" }}>{banner}</div>
-            )}
-            <div>Distance: {route.total_distance_miles.toFixed(1)} mi</div>
-            <div>Duration: {formatDuration(route.total_duration_s)}</div>
-            {arrivalEta && <div>ETA: {new Date(arrivalEta).toLocaleString()}</div>}
-            <div>Severe miles: {route.severe_miles.toFixed(1)}</div>
-            <div>High miles: {route.high_miles.toFixed(1)}</div>
-            <div>Average risk score: {route.avg_risk_score.toFixed(2)}</div>
+            {route.recommended && <div className="route-card-badge">Recommended route</div>}
+            {banner && <div className="route-card-caution">{banner}</div>}
+
+            <dl className="route-stats">
+              <div>
+                <dt>Distance</dt>
+                <dd>{route.total_distance_miles.toFixed(1)} mi</dd>
+              </div>
+              <div>
+                <dt>Duration</dt>
+                <dd>{formatDuration(route.total_duration_s)}</dd>
+              </div>
+              {arrivalEta && (
+                <div>
+                  <dt>ETA</dt>
+                  <dd>{new Date(arrivalEta).toLocaleString()}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Severe miles</dt>
+                <dd>{route.severe_miles.toFixed(1)}</dd>
+              </div>
+              <div>
+                <dt>High miles</dt>
+                <dd>{route.high_miles.toFixed(1)}</dd>
+              </div>
+              <div>
+                <dt>Avg risk score</dt>
+                <dd>{route.avg_risk_score.toFixed(2)}</dd>
+              </div>
+            </dl>
           </div>
         );
       })}

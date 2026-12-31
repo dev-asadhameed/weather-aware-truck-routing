@@ -5,9 +5,10 @@ import { validateTripInput, type TripFormErrors } from "../lib/tripValidation";
 
 interface TripFormProps {
   onSubmit: (request: TripSearchRequest) => void;
+  submitting?: boolean;
 }
 
-export function TripForm({ onSubmit }: TripFormProps) {
+export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [departureTime, setDepartureTime] = useState("");
@@ -35,52 +36,87 @@ export function TripForm({ onSubmit }: TripFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label>
-        Origin
-        <input value={origin} onChange={(e) => setOrigin(e.target.value)} />
-        {errors.origin && <span role="alert">{errors.origin}</span>}
-      </label>
+    <form className="trip-form" onSubmit={handleSubmit}>
+      <div className="trip-form-grid">
+        <div className="field">
+          <label htmlFor="trip-origin">Origin</label>
+          <input
+            id="trip-origin"
+            value={origin}
+            onChange={(e) => setOrigin(e.target.value)}
+            placeholder="Chicago, IL"
+          />
+          {errors.origin && (
+            <span className="field-error" role="alert">
+              {errors.origin}
+            </span>
+          )}
+        </div>
 
-      <label>
-        Destination
-        <input value={destination} onChange={(e) => setDestination(e.target.value)} />
-        {errors.destination && <span role="alert">{errors.destination}</span>}
-      </label>
+        <div className="field">
+          <label htmlFor="trip-destination">Destination</label>
+          <input
+            id="trip-destination"
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
+            placeholder="Denver, CO"
+          />
+          {errors.destination && (
+            <span className="field-error" role="alert">
+              {errors.destination}
+            </span>
+          )}
+        </div>
 
-      <label>
-        Departure time
-        <input
-          type="datetime-local"
-          value={departureTime}
-          onChange={(e) => setDepartureTime(e.target.value)}
-        />
-        {errors.departure_time && <span role="alert">{errors.departure_time}</span>}
-      </label>
+        <div className="field">
+          <label htmlFor="trip-departure">Departure time</label>
+          <input
+            id="trip-departure"
+            type="datetime-local"
+            value={departureTime}
+            onChange={(e) => setDepartureTime(e.target.value)}
+          />
+          {errors.departure_time && (
+            <span className="field-error" role="alert">
+              {errors.departure_time}
+            </span>
+          )}
+        </div>
 
-      <label>
-        Load weight (lbs)
-        <input
-          type="number"
-          value={loadWeightLbs}
-          onChange={(e) => setLoadWeightLbs(Number(e.target.value))}
-        />
-        {errors.load_weight_lbs && <span role="alert">{errors.load_weight_lbs}</span>}
-      </label>
+        <div className="field">
+          <label htmlFor="trip-load-weight">Load weight (lbs)</label>
+          <input
+            id="trip-load-weight"
+            type="number"
+            value={loadWeightLbs}
+            onChange={(e) => setLoadWeightLbs(Number(e.target.value))}
+          />
+          {errors.load_weight_lbs && (
+            <span className="field-error" role="alert">
+              {errors.load_weight_lbs}
+            </span>
+          )}
+        </div>
 
-      <label>
-        Checkpoint interval (miles)
-        <select
-          value={intervalMiles}
-          onChange={(e) => setIntervalMiles(Number(e.target.value) as 10 | 25 | 50)}
-        >
-          <option value={10}>10</option>
-          <option value={25}>25</option>
-          <option value={50}>50</option>
-        </select>
-      </label>
+        <div className="field">
+          <label htmlFor="trip-interval">Checkpoint interval (miles)</label>
+          <select
+            id="trip-interval"
+            value={intervalMiles}
+            onChange={(e) => setIntervalMiles(Number(e.target.value) as 10 | 25 | 50)}
+          >
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+          </select>
+        </div>
+      </div>
 
-      <button type="submit">Find routes</button>
+      <div className="trip-form-actions">
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Finding routes…" : "Find routes"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -31,27 +31,41 @@ function App() {
   };
 
   return (
-    <div>
-      <h1>Weather-Aware Truck Routing</h1>
-      <TripForm onSubmit={handleSubmit} />
+    <div className="app">
+      <header className="app-header">
+        <h1>Weather-Aware Truck Routing</h1>
+        <p>Plan the safest route for your next load, based on forecast weather along the way.</p>
+      </header>
 
-      {loading && <p>Finding routes…</p>}
-      {error && <p role="alert">{error}</p>}
+      <main className="app-main">
+        <section className="card">
+          <TripForm onSubmit={handleSubmit} submitting={loading} />
+        </section>
 
-      {routes.length > 0 && (
-        <>
-          <RiskLegend />
-          <RouteMap routes={routes}>
-            <HeatmapLayer
-              routes={routes}
-              departureTime={departureTime}
-              sliderHour={sliderHour}
-              onSliderChange={setSliderHour}
-            />
-          </RouteMap>
-          <RouteSummaryPanel routes={routes} />
-        </>
-      )}
+        {loading && <p className="status-message">Finding routes…</p>}
+        {error && (
+          <p className="status-message status-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {routes.length > 0 && (
+          <section className="results">
+            <RiskLegend />
+            <div className="map-card">
+              <RouteMap routes={routes}>
+                <HeatmapLayer
+                  routes={routes}
+                  departureTime={departureTime}
+                  sliderHour={sliderHour}
+                  onSliderChange={setSliderHour}
+                />
+              </RouteMap>
+            </div>
+            <RouteSummaryPanel routes={routes} />
+          </section>
+        )}
+      </main>
     </div>
   );
 }
