@@ -43,12 +43,12 @@ def test_str_returns_the_brief_wording_not_the_enum_repr(level, expected):
         (0, 0, 2.0, 10000, RiskLevel.SEVERE),
         (0, 0, 3.0, 10000, RiskLevel.SEVERE),  # inclusive top of Severe
         (0, 0, 3.01, 10000, RiskLevel.NO_TRAVEL),
-        (45, 0, 0, 30000, RiskLevel.SEVERE),  # wind band alone, no escalation (load == 30000, not >)
+        (45, 0, 0, 30000, RiskLevel.SEVERE),  # wind band alone, no escalation (load not > 30000)
         (45, 0, 0, 30001, RiskLevel.NO_TRAVEL),  # escalates
-        (35, 0, 0, 40000, RiskLevel.HIGH),  # wind band alone, no escalation (load == 40000, not >)
+        (35, 0, 0, 40000, RiskLevel.HIGH),  # wind band alone, no escalation (load not > 40000)
         (35, 0, 0, 40001, RiskLevel.SEVERE),  # escalates
         (56, 0, 0, 1, RiskLevel.NO_TRAVEL),  # >=55 is No Travel regardless of load
-        (35, 1.01, 0, 40001, RiskLevel.NO_TRAVEL),  # rain alone already worse than wind escalation; never downgrades
+        (35, 1.01, 0, 40001, RiskLevel.NO_TRAVEL),  # rain alone worse already; never downgrades
     ],
 )
 def test_classify_risk(wind, rain, snow, load, expected):

@@ -57,7 +57,9 @@ def _snow_band(snow_in_hr: float) -> RiskLevel:
     return RiskLevel.NO_TRAVEL
 
 
-def classify_risk(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lbs: float) -> RiskLevel:
+def classify_risk(
+    wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lbs: float
+) -> RiskLevel:
     base = max(
         _wind_band(wind_mph),
         _rain_band(rain_in_hr),
