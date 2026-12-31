@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timezone
 
 import requests
@@ -8,6 +9,8 @@ REQUEST_TIMEOUT_S = 10
 MM_PER_INCH = 25.4
 CM_PER_INCH = 2.54
 LOCATION_CHUNK_SIZE = 100
+MAX_RETRIES = 3
+RETRY_BACKOFF_BASE_S = 1.0
 
 
 class OpenMeteoWeatherProvider:
@@ -18,7 +21,7 @@ class OpenMeteoWeatherProvider:
         hourly_by_location = {}
         for start in range(0, len(unique_locations), LOCATION_CHUNK_SIZE):
             chunk = unique_locations[start : start + LOCATION_CHUNK_SIZE]
-            response = requests.get(
+            response = self._get_with_retry(
                 "https://api.open-meteo.com/v1/forecast",
                 params={
                     "latitude": ",".join(str(lat) for lat, _ in chunk),
@@ -27,9 +30,7 @@ class OpenMeteoWeatherProvider:
                     "wind_speed_unit": "mph",
                     "forecast_days": 16,
                 },
-                timeout=REQUEST_TIMEOUT_S,
             )
-            response.raise_for_status()
             data = response.json()
             location_payloads = data if isinstance(data, list) else [data]
             hourly_by_location.update(
@@ -48,6 +49,22 @@ class OpenMeteoWeatherProvider:
                 )
             )
         return readings
+
+    @staticmethod
+    def _get_with_retry(url: str, params: dict) -> requests.Response:
+        # Render's free tier shares outbound IPs across tenants, so
+        # Open-Meteo's per-IP rate limit (unauthenticated requests) can trip
+        # from someone else's traffic, not just ours. A bounded retry
+        # absorbs that transient 429 instead of failing the whole search.
+        for attempt in range(MAX_RETRIES + 1):
+            response = requests.get(url, params=params, timeout=REQUEST_TIMEOUT_S)
+            if response.status_code != 429 or attempt == MAX_RETRIES:
+                response.raise_for_status()
+                return response
+            retry_after = response.headers.get("Retry-After")
+            delay = float(retry_after) if retry_after else RETRY_BACKOFF_BASE_S * (2**attempt)
+            time.sleep(delay)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     @staticmethod
     def _hour_index(times: list[str], eta: datetime) -> int:

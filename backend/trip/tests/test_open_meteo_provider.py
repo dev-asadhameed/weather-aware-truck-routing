@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import pytest
+import requests
 import responses
 
 from trip.providers import open_meteo
@@ -120,3 +121,76 @@ def test_chunks_requests_so_the_url_never_grows_unbounded(monkeypatch):
 
     assert len(responses.calls) == 2
     assert [r.wind_mph for r in readings] == [10.0, 20.0, 30.0]
+
+
+@responses.activate
+def test_retries_on_429_then_succeeds(monkeypatch):
+    # Render's free tier shares outbound IPs across tenants; Open-Meteo's
+    # per-IP rate limit for unauthenticated requests can trip from someone
+    # else's traffic. A bounded retry absorbs that transient 429 instead of
+    # failing the whole search.
+    monkeypatch.setattr(open_meteo.time, "sleep", lambda _seconds: None)
+    responses.add(responses.GET, "https://api.open-meteo.com/v1/forecast", status=429)
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json={
+            "hourly": {
+                "time": ["2026-01-01T00:00"],
+                "wind_speed_10m": [15.0],
+                "rain": [0.0],
+                "snowfall": [0.0],
+            }
+        },
+        status=200,
+    )
+    provider = OpenMeteoWeatherProvider()
+    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+    readings = provider.get_forecast([(41.85, -87.65, eta)])
+
+    assert len(responses.calls) == 2
+    assert readings[0].wind_mph == pytest.approx(15.0)
+
+
+@responses.activate
+def test_retry_delay_honors_retry_after_header(monkeypatch):
+    sleep_calls = []
+    monkeypatch.setattr(open_meteo.time, "sleep", sleep_calls.append)
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        status=429,
+        headers={"Retry-After": "5"},
+    )
+    responses.add(
+        responses.GET,
+        "https://api.open-meteo.com/v1/forecast",
+        json={
+            "hourly": {
+                "time": ["2026-01-01T00:00"],
+                "wind_speed_10m": [15.0],
+                "rain": [0.0],
+                "snowfall": [0.0],
+            }
+        },
+        status=200,
+    )
+    provider = OpenMeteoWeatherProvider()
+    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+    provider.get_forecast([(41.85, -87.65, eta)])
+
+    assert sleep_calls == [5.0]
+
+
+@responses.activate
+def test_gives_up_after_max_retries_on_429(monkeypatch):
+    monkeypatch.setattr(open_meteo.time, "sleep", lambda _seconds: None)
+    for _ in range(open_meteo.MAX_RETRIES + 1):
+        responses.add(responses.GET, "https://api.open-meteo.com/v1/forecast", status=429)
+
+    provider = OpenMeteoWeatherProvider()
+    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+    with pytest.raises(requests.HTTPError):
+        provider.get_forecast([(41.85, -87.65, eta)])
+
+    assert len(responses.calls) == open_meteo.MAX_RETRIES + 1
