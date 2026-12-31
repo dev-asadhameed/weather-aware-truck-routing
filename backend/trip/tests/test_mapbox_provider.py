@@ -14,8 +14,44 @@ def test_geocode_returns_lat_lon():
         status=200,
     )
     geocoder = MapboxGeocoder(api_token="test-token")
-    lat, lon = geocoder.geocode("Chicago")
-    assert (lat, lon) == (41.85, -87.65)
+    result = geocoder.geocode("Chicago")
+    assert (result.lat, result.lon) == (41.85, -87.65)
+
+
+@responses.activate
+def test_geocode_parses_country_code_from_context():
+    responses.add(
+        responses.GET,
+        "https://api.mapbox.com/geocoding/v5/mapbox.places/Chicago.json",
+        json={
+            "features": [
+                {
+                    "center": [-87.65, 41.85],
+                    "context": [
+                        {"id": "region.123", "text": "Illinois"},
+                        {"id": "country.456", "text": "United States", "short_code": "us"},
+                    ],
+                }
+            ]
+        },
+        status=200,
+    )
+    geocoder = MapboxGeocoder(api_token="test-token")
+    result = geocoder.geocode("Chicago")
+    assert result.country_code == "US"
+
+
+@responses.activate
+def test_geocode_country_code_is_none_when_context_has_no_country():
+    responses.add(
+        responses.GET,
+        "https://api.mapbox.com/geocoding/v5/mapbox.places/Nowhere.json",
+        json={"features": [{"center": [-87.65, 41.85]}]},  # no "context" key at all
+        status=200,
+    )
+    geocoder = MapboxGeocoder(api_token="test-token")
+    result = geocoder.geocode("Nowhere")
+    assert result.country_code is None
 
 
 @responses.activate

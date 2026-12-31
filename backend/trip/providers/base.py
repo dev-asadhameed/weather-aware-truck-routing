@@ -27,8 +27,15 @@ class WeatherReading:
     snow_in_hr: float
 
 
+@dataclass
+class GeocodeResult:
+    lat: float
+    lon: float
+    country_code: str | None = None  # ISO 3166-1 alpha-2, e.g. "US"; None if unknown
+
+
 class Geocoder(Protocol):
-    def geocode(self, address: str) -> tuple[float, float]: ...
+    def geocode(self, address: str) -> GeocodeResult: ...
 
 
 class RouteProvider(Protocol):
