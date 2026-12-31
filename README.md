@@ -10,9 +10,13 @@ the route with the fewest severe miles, fewest high miles, lowest average
 risk, and shortest travel time — in that order. Routes, checkpoints, and a
 0–48h weather heatmap are rendered on a Mapbox map.
 
-**Design doc:** [`docs/superpowers/specs/2026-12-31-weather-aware-truck-routing-design.md`](docs/superpowers/specs/2026-12-31-weather-aware-truck-routing-design.md)
-covers the full architecture rationale, approaches considered, and resolved
-ambiguities. **Implementation plan:** [`docs/superpowers/plans/2026-12-31-weather-aware-truck-routing.md`](docs/superpowers/plans/2026-12-31-weather-aware-truck-routing.md).
+**[`DECISIONS.md`](DECISIONS.md)** records every significant decision made
+while building this — architecture and tech choices and why alternatives
+were rejected, security decisions, how ambiguities in the brief were
+resolved, bugs found during the build (including via a live review against
+the real Mapbox/Open-Meteo APIs) and how they were fixed, and why the repo
+is structured the way it is. Read that first for the "why" behind anything
+below.
 
 ## Architecture at a glance
 
@@ -65,10 +69,17 @@ Typecheck: `npx tsc --noEmit` · Lint: `npx eslint src` · Build: `npm run build
 - **Frontend → Vercel**, serving the Vite build with security headers and
   an SPA rewrite set in `frontend/vercel.json`.
 
-After deploying, set `FRONTEND_ORIGIN` (backend) to the real Vercel URL and
-`VITE_API_BASE_URL` (frontend) to the real Render URL, and update the
-backend domain in `frontend/vercel.json`'s CSP `connect-src` if the Render
-service name differs from `weather-truck-routing-backend`.
+After deploying, set these on the Render service (all are `sync: false` in
+`render.yaml`, so they must be set manually in the Render dashboard):
+- `FRONTEND_ORIGIN` → the real Vercel URL
+- `ALLOWED_HOSTS` → the Render service's own hostname (e.g.
+  `weather-truck-routing-backend.onrender.com`) — with `DEBUG=False` and
+  this unset, every request 400s
+- `MAPBOX_API_TOKEN` → your Mapbox token
+
+And on Vercel: `VITE_API_BASE_URL` → the real Render URL. Update the
+backend domain in `frontend/vercel.json`'s CSP `connect-src` too if the
+Render service name differs from `weather-truck-routing-backend`.
 
 ## Loom walkthrough checklist
 
