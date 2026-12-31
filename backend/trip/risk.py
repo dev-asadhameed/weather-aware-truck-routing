@@ -68,9 +68,9 @@ def classify_risk(
     )
 
     escalated = base
-    if 45 <= wind_mph <= 54 and load_lbs > 30000:
+    if 45 <= wind_mph < 55 and load_lbs > 30000:
         escalated = max(escalated, RiskLevel.NO_TRAVEL, key=RISK_ORDER.index)
-    if 35 <= wind_mph <= 44 and load_lbs > 40000:
+    if 35 <= wind_mph < 45 and load_lbs > 40000:
         escalated = max(escalated, RiskLevel.SEVERE, key=RISK_ORDER.index)
 
     return escalated

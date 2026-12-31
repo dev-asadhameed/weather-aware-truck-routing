@@ -20,6 +20,7 @@ class OpenMeteoWeatherProvider:
                 "latitude": ",".join(str(lat) for lat, _ in unique_locations),
                 "longitude": ",".join(str(lon) for _, lon in unique_locations),
                 "hourly": "wind_speed_10m,rain,snowfall",
+                "wind_speed_unit": "mph",
                 "forecast_days": 16,
             },
             timeout=REQUEST_TIMEOUT_S,

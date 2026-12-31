@@ -49,6 +49,8 @@ def test_str_returns_the_brief_wording_not_the_enum_repr(level, expected):
         (35, 0, 0, 40001, RiskLevel.SEVERE),  # escalates
         (56, 0, 0, 1, RiskLevel.NO_TRAVEL),  # >=55 is No Travel regardless of load
         (35, 1.01, 0, 40001, RiskLevel.NO_TRAVEL),  # rain alone worse already; never downgrades
+        (54.9, 0, 0, 30001, RiskLevel.NO_TRAVEL),  # fractional wind inside the 45-54 band escalates
+        (44.9, 0, 0, 40001, RiskLevel.SEVERE),  # fractional wind inside the 35-44 band escalates
     ],
 )
 def test_classify_risk(wind, rain, snow, load, expected):
