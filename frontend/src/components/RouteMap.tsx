@@ -7,6 +7,7 @@ import { riskColor } from "../lib/riskColor";
 
 interface RouteMapProps {
   routes: RouteSummary[];
+  children?: React.ReactNode;
 }
 
 const DEFAULT_VIEW_STATE = {
@@ -15,7 +16,7 @@ const DEFAULT_VIEW_STATE = {
   zoom: 3,
 };
 
-export function RouteMap({ routes }: RouteMapProps) {
+export function RouteMap({ routes, children }: RouteMapProps) {
   const [selected, setSelected] = useState<Checkpoint | null>(null);
 
   const firstCheckpoint = routes[0]?.checkpoints[0];
@@ -83,6 +84,8 @@ export function RouteMap({ routes }: RouteMapProps) {
           </div>
         </Popup>
       )}
+
+      {children}
     </Map>
   );
 }
