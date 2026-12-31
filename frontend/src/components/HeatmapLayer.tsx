@@ -6,6 +6,7 @@ import { sliderValueToForecastHour } from "../lib/forecastSlider";
 interface HeatmapLayerProps {
   routes: RouteSummary[];
   sliderHour: number;
+  onSliderChange: (sliderHour: number) => void;
 }
 
 const RISK_WEIGHT: Record<RiskLevel, number> = {
@@ -18,10 +19,34 @@ const RISK_WEIGHT: Record<RiskLevel, number> = {
 
 const WINDOW_MS = 60 * 60 * 1000;
 
-export function HeatmapLayer({ routes, sliderHour }: HeatmapLayerProps) {
+export function HeatmapLayer({ routes, sliderHour, onSliderChange }: HeatmapLayerProps) {
   const allCheckpoints = routes.flatMap((route) => route.checkpoints);
+
+  const slider = (
+    <label
+      style={{
+        position: "absolute",
+        bottom: 16,
+        left: 16,
+        background: "white",
+        padding: "8px 12px",
+        borderRadius: 4,
+        zIndex: 1,
+      }}
+    >
+      Forecast hour: {sliderHour}h
+      <input
+        type="range"
+        min={0}
+        max={48}
+        value={sliderHour}
+        onChange={(e) => onSliderChange(Number(e.target.value))}
+      />
+    </label>
+  );
+
   if (allCheckpoints.length === 0) {
-    return null;
+    return slider;
   }
 
   const earliestEta = allCheckpoints.reduce(
@@ -44,37 +69,20 @@ export function HeatmapLayer({ routes, sliderHour }: HeatmapLayerProps) {
   };
 
   return (
-    <Source id="weather-heatmap" type="geojson" data={featureCollection}>
-      <Layer
-        id="weather-heatmap-layer"
-        type="heatmap"
-        paint={{
-          "heatmap-weight": ["get", "risk_score"],
-          "heatmap-intensity": 1,
-          "heatmap-radius": 25,
-          "heatmap-opacity": 0.7,
-        }}
-      />
-    </Source>
-  );
-}
-
-interface ForecastSliderProps {
-  sliderHour: number;
-  onChange: (sliderHour: number) => void;
-}
-
-export function ForecastSlider({ sliderHour, onChange }: ForecastSliderProps) {
-  return (
-    <label>
-      Forecast hour: {sliderHour}h
-      <input
-        type="range"
-        min={0}
-        max={48}
-        value={sliderHour}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </label>
+    <>
+      <Source id="weather-heatmap" type="geojson" data={featureCollection}>
+        <Layer
+          id="weather-heatmap-layer"
+          type="heatmap"
+          paint={{
+            "heatmap-weight": ["get", "risk_score"],
+            "heatmap-intensity": 1,
+            "heatmap-radius": 25,
+            "heatmap-opacity": 0.7,
+          }}
+        />
+      </Source>
+      {slider}
+    </>
   );
 }
