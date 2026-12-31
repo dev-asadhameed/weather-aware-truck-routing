@@ -102,7 +102,18 @@ tier.** Standard split, both support a monorepo subdirectory as the build
 root (`rootDir` / Vercel's root-directory setting), so the monorepo
 structure (§8) costs nothing on the hosting side. Render's free tier
 cold-starts (~30s) after idling — a known, accepted trade-off, called out
-in the README for anyone demoing the hosted link.
+in the README for anyone demoing the hosted link. Vercel is on the free
+**Hobby** plan.
+
+Render's free instance tier also doesn't support SSH access to the
+running service (SSH requires a paid instance type) — for this
+assessment that's an accepted limitation, not an oversight: free-tier
+logs are still available via the dashboard/API for debugging, and
+there's no operational need to shell into the box for a stateless
+Django API with no local file state to inspect. If this were a real
+production deployment rather than a take-home assessment, upgrading to
+a paid instance for SSH access (plus eliminating the cold-start) would
+be the natural next step.
 
 **Design pattern usage — one seam, deliberately, nowhere else.** Routing
 and weather providers sit behind small interfaces (`RouteProvider`,
