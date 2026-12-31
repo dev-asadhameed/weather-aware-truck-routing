@@ -175,16 +175,44 @@ recommend the first. Also pure/testable in isolation from the API layer.
   external API call (bounded lat/lon, sane load-weight range, departure time
   not absurdly in the past/future) — both for correctness and to stop the
   backend being used as an open proxy to paid upstream APIs.
-- CORS locked to the deployed Vercel origin in production.
-- HTTPS enforced in production (`SECURE_SSL_REDIRECT`, HSTS).
+- CORS locked to the deployed Vercel origin in production (`django-cors-headers`,
+  explicit allow-list, no wildcard).
+- DRF throttling (`AnonRateThrottle`/scoped throttle) on the search endpoint,
+  since it's the one path that fans out to paid-adjacent free-tier upstream
+  APIs and needs protection from abuse, not just from bad input.
 - Dependencies pinned (`requirements.txt` / `package-lock.json`).
 
-**Testing:** pytest for the risk engine and recommendation engine
-(highest-value, highest-weight logic — gets the most thorough coverage,
-including every threshold boundary from the table), DRF test client for the
-search endpoint against faked providers, Vitest/RTL for key React components
-(risk legend, route summary card, slider). No end-to-end browser test suite
-— out of scope for the time budget and not asked for.
+**Security headers** (set in `prod.py`, verified with a request-smoke-test
+after deploy):
+
+| Header / setting | Value | Why |
+|---|---|---|
+| `SECURE_SSL_REDIRECT` | `True` | force HTTPS in production |
+| `SECURE_HSTS_SECONDS` + `..._INCLUDE_SUBDOMAINS` + `..._PRELOAD` | 1 year, on | tell browsers to never downgrade to HTTP |
+| `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE` | `True` | cookies only ever sent over HTTPS (defense in depth — API itself is stateless/tokenless) |
+| `SECURE_CONTENT_TYPE_NOSNIFF` | `True` | `X-Content-Type-Options: nosniff`, stops MIME-sniffing attacks |
+| `X_FRAME_OPTIONS` | `DENY` | clickjacking protection, no reason this API/app is ever framed |
+| `Content-Security-Policy` | `default-src 'self'; connect-src 'self' api.mapbox.com api.open-meteo.com; img-src 'self' data: *.mapbox.com; style-src 'self' 'unsafe-inline'` (frontend) | restricts the React app to only talk to the backend + the two APIs it actually needs |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | avoid leaking full URLs (incl. query params) to third parties |
+| `Permissions-Policy` | deny geolocation/camera/microphone/etc. | nothing in this app needs any browser capability beyond rendering |
+| CORS allow-list | Vercel origin only, in prod | no wildcard `*`, so the API can't be called cross-origin from arbitrary sites |
+
+Backend headers come from Django's `SecurityMiddleware` + `django-cors-headers`
+config; frontend headers (CSP, etc., for the static React app) are set via
+`vercel.json` response headers, since Vercel serves that bundle independent
+of the Django app.
+
+**Development approach — TDD:** both engines (risk classification,
+recommendation ranking) and the API layer are built test-first: write a
+failing test against the brief's rule tables (including every boundary
+value, e.g. exactly 25 mph, exactly 0.10 in/hr) before writing the
+classification logic, then the same red-green-refactor cycle for the
+recommendation ranking, the search endpoint (against faked providers), and
+the checkpoint/segment-attribution logic. Frontend critical logic (risk
+color mapping, ranking/caution-banner display conditions) follows the same
+test-first pattern with Vitest/RTL; purely presentational layout is not
+written test-first. No end-to-end browser test suite — out of scope for the
+time budget and not asked for.
 
 **Code quality conventions:** Python type hints, `ruff` for lint/format;
 TypeScript on the frontend, ESLint + Prettier; conventional commit messages.
