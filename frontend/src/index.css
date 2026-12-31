@@ -146,23 +146,23 @@ body {
   justify-content: flex-end;
 }
 
-button {
+.btn {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  border: none;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: var(--space-3) var(--space-5);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: #ffffff;
+  color: #000000;
   transition: background-color 0.15s ease;
 }
 
-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+.btn:hover:not(:disabled) {
+  background: #e9e9e9;
 }
 
-button:disabled {
+.btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

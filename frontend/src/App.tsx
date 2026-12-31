@@ -1,7 +1,8 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { searchTrip } from "./api/client";
-import type { RouteSummary, TripSearchRequest } from "./api/types";
+import type { TripSearchRequest } from "./api/types";
 import { HeatmapLayer } from "./components/HeatmapLayer";
 import { RiskLegend } from "./components/RiskLegend";
 import { RouteMap } from "./components/RouteMap";
@@ -9,25 +10,16 @@ import { RouteSummaryPanel } from "./components/RouteSummaryPanel";
 import { TripForm } from "./components/TripForm";
 
 function App() {
-  const [routes, setRoutes] = useState<RouteSummary[]>([]);
   const [departureTime, setDepartureTime] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [sliderHour, setSliderHour] = useState(0);
 
-  const handleSubmit = async (request: TripSearchRequest) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await searchTrip(request);
-      setRoutes(result);
-      setDepartureTime(request.departure_time);
-      setSliderHour(0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
+  const searchMutation = useMutation({ mutationFn: searchTrip });
+  const routes = searchMutation.data ?? [];
+
+  const handleSubmit = (request: TripSearchRequest) => {
+    setDepartureTime(request.departure_time);
+    setSliderHour(0);
+    searchMutation.mutate(request);
   };
 
   return (
@@ -39,13 +31,15 @@ function App() {
 
       <main className="app-main">
         <section className="card">
-          <TripForm onSubmit={handleSubmit} submitting={loading} />
+          <TripForm onSubmit={handleSubmit} submitting={searchMutation.isPending} />
         </section>
 
-        {loading && <p className="status-message">Finding routes…</p>}
-        {error && (
+        {searchMutation.isPending && <p className="status-message">Finding routes…</p>}
+        {searchMutation.isError && (
           <p className="status-message status-error" role="alert">
-            {error}
+            {searchMutation.error instanceof Error
+              ? searchMutation.error.message
+              : "Something went wrong"}
           </p>
         )}
 
