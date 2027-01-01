@@ -16,10 +16,16 @@ const MAX_DEPARTURE_DAYS_OUT = 14;
 // Mirrors backend/trip/serializers.py:TripSearchRequestSerializer exactly --
 // see DECISIONS.md for why these two must be kept in sync by hand.
 const tripSearchSchema = z.object({
-  origin: z.string().trim().min(1, "Origin is required"),
-  destination: z.string().trim().min(1, "Destination is required"),
+  origin: z
+    .string({ error: "Origin is required" })
+    .trim()
+    .min(1, "Origin is required"),
+  destination: z
+    .string({ error: "Destination is required" })
+    .trim()
+    .min(1, "Destination is required"),
   departure_time: z
-    .string()
+    .string({ error: "Departure time is required" })
     .min(1, "Departure time is required")
     .superRefine((value, ctx) => {
       const parsed = new Date(value);

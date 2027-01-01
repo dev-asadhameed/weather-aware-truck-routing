@@ -26,7 +26,7 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
     const input: Partial<TripSearchRequest> = {
       origin,
       destination,
-      departure_time: departureTime ? new Date(departureTime).toISOString() : undefined,
+      departure_time: departureTime ? new Date(departureTime).toISOString() : "",
       load_weight_lbs: loadWeightLbs,
       interval_miles: intervalMiles,
     };
