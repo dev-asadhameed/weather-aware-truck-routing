@@ -64,9 +64,19 @@ Typecheck: `npx tsc --noEmit` · Lint: `npx eslint src` · Build: `npm run build
 ## Deployment
 
 Both platforms are connected directly to this GitHub repo and auto-deploy
-on every push to `develop` (the repo's default branch) — there is no
-GitHub Actions workflow involved in deployment; `.github/workflows/ci.yml`
-only runs tests/lint and is unrelated to the deploy pipeline.
+on every push to `develop` (the repo's default branch, and the only
+branch either platform watches) — there is no GitHub Actions workflow
+involved in deployment; `.github/workflows/ci.yml` only runs tests/lint
+and is unrelated to the deploy pipeline.
+
+**`main` is never deployed.** Per this repo's branching strategy (see
+`DECISIONS.md` §9), `main` is kept deliberately empty — all real history
+lives on `develop` and feature branches merged into it. Both platforms
+are configured to watch `develop`, not `main`; Vercel in particular
+defaults new projects to `main`, so this had to be set explicitly
+(Project → Settings → Git → Production Branch, despite the label —
+it's the branch that deploys, not a statement about this repo's
+environment naming) rather than relying on the platform default.
 
 - **Backend → Render**, via `render.yaml` (Django web service, free plan,
   `rootDir: backend`, plus a managed free Postgres database). Render
