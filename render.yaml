@@ -4,7 +4,7 @@ databases:
 
 services:
   - type: web
-    name: weather-truck-routing-backend
+    name: weather-aware-truck-routing
     runtime: python
     plan: free
     rootDir: backend

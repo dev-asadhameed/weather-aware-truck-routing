@@ -86,8 +86,9 @@ environment naming) rather than relying on the platform default.
   restart an unhealthy instance.
 - **Frontend → Vercel**, serving the Vite build with security headers and
   an SPA rewrite set in `frontend/vercel.json`. The Vercel project is
-  connected to this GitHub repo (Project → Settings → Git) and deploys to
-  **production** automatically on every push to `develop`.
+  connected to this GitHub repo (Project → Settings → Git, Root Directory
+  set to `frontend` since this is a monorepo) and redeploys automatically
+  on every push to `develop`.
 
 **Free-tier trade-offs (accepted for this assessment):**
 - Render's free instance cold-starts (~30s) after idling — worth a
@@ -107,14 +108,15 @@ contain real values):
 |---|---|---|
 | Render | `MAPBOX_API_TOKEN` | your Mapbox token |
 | Render | `FRONTEND_ORIGIN` | the real Vercel production URL |
-| Render | `ALLOWED_HOSTS` | the Render service's own hostname, e.g. `weather-truck-routing-backend.onrender.com` — with `DEBUG=False` and this unset, every request 400s |
+| Render | `ALLOWED_HOSTS` | the Render service's own hostname (e.g. `weather-aware-truck-routing-7ny5.onrender.com` — Render assigns a random suffix when the plain name is taken) — with `DEBUG=False` and this unset, every request 400s |
 | Render | `DJANGO_SETTINGS_MODULE`, `DJANGO_SECRET_KEY`, `DATABASE_URL` | auto-set by `render.yaml` (`value`/`generateValue`/`fromDatabase`) — no manual action needed |
 | Vercel | `VITE_API_BASE_URL` | the real Render backend URL |
 | Vercel | `VITE_MAPBOX_TOKEN` | your Mapbox token (safe to expose client-side — see `DECISIONS.md`) |
 
-If the Render service name differs from `weather-truck-routing-backend`,
-also update the backend domain in `frontend/vercel.json`'s CSP
-`connect-src`.
+If the Render service ends up with a different hostname than your own
+(Render appends a random suffix whenever the plain name is already
+taken), update the backend domain in `frontend/vercel.json`'s CSP
+`connect-src` to match.
 
 ## Loom walkthrough checklist
 
