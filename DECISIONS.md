@@ -73,12 +73,23 @@ nothing in the goals needs a retrieval-by-ID endpoint and "saved trip
 history" is an explicit non-goal — those tables would have been unused
 write-only bookkeeping. Route/checkpoint data is computed as plain Python
 dataclasses within a single request and serialized directly into the
-response.
+response. `WeatherCache` itself is plain `FloatField`/`DateTimeField`
+columns with a `unique_together` composite constraint — no
+PostGIS-specific types, JSON/array columns, or full-text search.
+
+Postgres itself was chosen for platform fit, not a technical
+requirement this schema needs: Render's free tier includes a natively
+managed, zero-extra-setup Postgres instance, and Django's ORM/tooling
+(`dj-database-url`, migrations) treats it as the default first-class
+backend — the path of least friction for a free-tier hosted deliverable.
 *Rejected:* SQLite (file gets wiped on every redeploy on free-tier
-hosting — wrong for a *hosted* deliverable); a vector DB (nothing here is a
-similarity-search problem); PostGIS (the only geospatial need is "round
-lat/lon for a cache key," which plain floats handle without a spatial
-extension).
+hosting — wrong for a *hosted* deliverable); a vector DB (nothing here is
+a similarity-search problem); PostGIS (the only geospatial need is
+"round lat/lon for a cache key," which plain floats handle without a
+spatial extension); MySQL (not for any technical gap — this schema would
+run unchanged on it — but it would've meant provisioning a separate
+managed database service outside Render's native offering for zero
+schema benefit).
 
 **Checkpoint sampling interval — a single configurable parameter, not
 tiered.** The brief says "sample weather every 10 / 25 / 50 miles." Read
