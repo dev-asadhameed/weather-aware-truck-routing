@@ -12,13 +12,17 @@ import { TripForm } from "./components/TripForm";
 function App() {
   const [departureTime, setDepartureTime] = useState("");
   const [sliderHour, setSliderHour] = useState(0);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
 
   const searchMutation = useMutation({ mutationFn: searchTrip });
   const routes = searchMutation.data ?? [];
+  const activeRouteId =
+    selectedRouteId ?? routes.find((route) => route.recommended)?.route_id ?? routes[0]?.route_id ?? null;
 
   const handleSubmit = (request: TripSearchRequest) => {
     setDepartureTime(request.departure_time);
     setSliderHour(0);
+    setSelectedRouteId(null);
     searchMutation.mutate(request);
   };
 
@@ -46,7 +50,7 @@ function App() {
           <section className="results">
             <RiskLegend />
             <div className="map-card">
-              <RouteMap routes={routes}>
+              <RouteMap routes={routes} selectedRouteId={activeRouteId}>
                 <HeatmapLayer
                   routes={routes}
                   departureTime={departureTime}
@@ -55,7 +59,11 @@ function App() {
                 />
               </RouteMap>
             </div>
-            <RouteSummaryPanel routes={routes} />
+            <RouteSummaryPanel
+              routes={routes}
+              selectedRouteId={activeRouteId}
+              onSelectRoute={setSelectedRouteId}
+            />
           </section>
         )}
       </main>

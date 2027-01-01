@@ -7,6 +7,7 @@ import { riskColor } from "../lib/riskColor";
 
 interface RouteMapProps {
   routes: RouteSummary[];
+  selectedRouteId: string | null;
   children?: React.ReactNode;
 }
 
@@ -16,10 +17,28 @@ const DEFAULT_VIEW_STATE = {
   zoom: 3,
 };
 
-export function RouteMap({ routes, children }: RouteMapProps) {
+const RECOMMENDED_ROUTE_COLOR = "#1565c0";
+const ALTERNATE_ROUTE_COLORS = ["#e65100", "#6a1b9a", "#00897b"];
+
+function routeLineColor(route: RouteSummary, alternateIndex: number): string {
+  if (route.recommended) {
+    return RECOMMENDED_ROUTE_COLOR;
+  }
+  return ALTERNATE_ROUTE_COLORS[alternateIndex % ALTERNATE_ROUTE_COLORS.length];
+}
+
+export function RouteMap({ routes, selectedRouteId, children }: RouteMapProps) {
   const [selected, setSelected] = useState<Checkpoint | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const mapRef = useRef<MapRef | null>(null);
+
+  const selectedRoute = routes.find((route) => route.route_id === selectedRouteId) ?? null;
+
+  let nextAlternateIndex = 0;
+  const routesWithColor = routes.map((route) => ({
+    route,
+    color: routeLineColor(route, route.recommended ? 0 : nextAlternateIndex++),
+  }));
 
   useEffect(() => {
     // Gated on the map's own `load` event, not just ref presence --
@@ -29,7 +48,10 @@ export function RouteMap({ routes, children }: RouteMapProps) {
     if (!mapLoaded || !mapRef.current) {
       return;
     }
-    const allPoints = routes.flatMap((route) => route.route_geometry);
+    // Fit to the selected route alone so picking a different candidate
+    // route actually moves the map, rather than always fitting every
+    // route's combined bounds regardless of what's selected.
+    const allPoints = selectedRoute ? selectedRoute.route_geometry : routes.flatMap((route) => route.route_geometry);
     if (allPoints.length === 0) {
       return;
     }
@@ -56,7 +78,7 @@ export function RouteMap({ routes, children }: RouteMapProps) {
       ],
       { padding: 60, duration: 0 }
     );
-  }, [routes, mapLoaded]);
+  }, [routes, mapLoaded, selectedRoute]);
 
   return (
     <Map
@@ -67,45 +89,47 @@ export function RouteMap({ routes, children }: RouteMapProps) {
       style={{ width: "100%", height: "500px" }}
       mapStyle="mapbox://styles/mapbox/streets-v12"
     >
-      {routes.map((route) => (
-        <Source
-          key={route.route_id}
-          id={`route-${route.route_id}`}
-          type="geojson"
-          data={{
-            type: "Feature",
-            properties: {},
-            geometry: {
-              type: "LineString",
-              coordinates: route.route_geometry.map(([lat, lon]) => [lon, lat]),
-            },
-          }}
-        >
-          <Layer
-            id={`route-line-${route.route_id}`}
-            type="line"
-            paint={{
-              "line-color": route.recommended ? "#1565c0" : "#9e9e9e",
-              "line-width": route.recommended ? 5 : 3,
+      {routesWithColor.map(({ route, color }) => {
+        const isSelected = route.route_id === selectedRouteId;
+        return (
+          <Source
+            key={route.route_id}
+            id={`route-${route.route_id}`}
+            type="geojson"
+            data={{
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: route.route_geometry.map(([lat, lon]) => [lon, lat]),
+              },
             }}
-          />
-        </Source>
-      ))}
+          >
+            <Layer
+              id={`route-line-${route.route_id}`}
+              type="line"
+              paint={{
+                "line-color": color,
+                "line-width": isSelected ? 6 : 3,
+                "line-opacity": isSelected ? 1 : 0.55,
+              }}
+            />
+          </Source>
+        );
+      })}
 
-      {routes.flatMap((route) =>
-        route.checkpoints.map((checkpoint) => (
-          <Marker
-            key={`${route.route_id}-${checkpoint.sequence}`}
-            longitude={checkpoint.lon}
-            latitude={checkpoint.lat}
-            color={riskColor(checkpoint.risk)}
-            onClick={(event) => {
-              event.originalEvent.stopPropagation();
-              setSelected(checkpoint);
-            }}
-          />
-        ))
-      )}
+      {selectedRoute?.checkpoints.map((checkpoint) => (
+        <Marker
+          key={`${selectedRoute.route_id}-${checkpoint.sequence}`}
+          longitude={checkpoint.lon}
+          latitude={checkpoint.lat}
+          color={riskColor(checkpoint.risk)}
+          onClick={(event) => {
+            event.originalEvent.stopPropagation();
+            setSelected(checkpoint);
+          }}
+        />
+      ))}
 
       {selected && (
         <Popup

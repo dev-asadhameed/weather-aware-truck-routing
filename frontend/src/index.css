@@ -277,15 +277,20 @@ body {
 }
 
 .route-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-4) var(--space-5);
 }
 
-.route-card-recommended {
-  border-color: var(--accent);
-  border-width: 2px;
+.route-card-selected {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .route-card-badge {
