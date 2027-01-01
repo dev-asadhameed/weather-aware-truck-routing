@@ -240,6 +240,17 @@ wrong. Resolved as follows:
    available routes, not necessarily safe") whenever the recommended route
    still contains severe-or-worse mileage, rather than presenting it
    identically to a genuinely low-risk recommendation.
+7. **How a checkpoint's ETA is computed.** Not a constant average speed
+   over the whole route — `generate_checkpoints` (`checkpoints.py`) builds
+   a running total of Mapbox's own per-segment distance *and* duration
+   (`segment_distances_m`/`segment_durations_s`, which already reflect
+   real road conditions — city streets vs. highway, turns, etc.), then
+   linearly interpolates duration *within* whichever segment a checkpoint's
+   target distance falls into. A flat average-speed estimate was rejected:
+   it would silently mis-time every checkpoint on a route with any mix of
+   road types, which in turn would sample weather for the wrong hour at
+   every checkpoint — directly undermining the "ETA-aware" requirement
+   this entire feature is built around.
 
 ## 7. What Went Wrong During the Build, and How It Was Caught
 
