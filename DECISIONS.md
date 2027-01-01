@@ -239,7 +239,24 @@ wrong. Resolved as follows:
    unowned and the final checkpoint owning zero miles.)
 4. **Fewer than 3 routes returned.** Mapbox's `alternatives=true` is
    best-effort, not guaranteed. The app handles 1–3 routes without erroring
-   and without assuming a fixed count.
+   and without assuming a fixed count. Verified directly against Mapbox's
+   API (bypassing this app entirely) across several very different pairs —
+   Chicago↔Denver, NYC↔LA, San Francisco↔LA (a classic 3-distinct-highway
+   case: I-5, US-101, CA-1) — and every one came back with 2 routes, never
+   3; this is Mapbox's current behavior for these pairs, not a bug or
+   limit introduced by this app.
+   *Rejected: forcing a third route.* A third option could be coerced by
+   re-querying with `exclude=motorway` (or similar) whenever Mapbox
+   returns fewer than 3, forcing a path distinct enough to count. Rejected
+   because this is a safety tool — fabricating a "third option" by
+   deliberately avoiding highways just to fill a slot risks presenting the
+   driver a route that's objectively worse (longer, slower, through worse
+   terrain) for no reason other than hitting a number, which is the
+   opposite of what route comparison is for. It also reads past what the
+   brief actually asks: "up to 3 routes," not exactly 3. Showing however
+   many *genuinely distinct* routes Mapbox finds (1–3) was kept as the
+   correct behavior for a routing-safety app, not a shortfall to patch
+   over.
 5. **Checkpoints beyond the 0–48h heatmap window.** Risk classification and
    ranking cover the *entire* route regardless of duration (Open-Meteo
    forecasts out to 16 days). The 0–48h heatmap slider is a separate,
