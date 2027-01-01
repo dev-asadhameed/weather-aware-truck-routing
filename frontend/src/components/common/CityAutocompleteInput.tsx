@@ -26,9 +26,19 @@ export function CityAutocompleteInput({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const debounceRef = useRef<number | undefined>(undefined);
+  const skipNextFetchRef = useRef(false);
 
   useEffect(() => {
     window.clearTimeout(debounceRef.current);
+
+    // selectSuggestion's own onChange call lands here as a value change --
+    // without this, the just-selected place name gets re-queried as a
+    // fresh search after the debounce window, reopening the dropdown with
+    // a self-referential suggestion.
+    if (skipNextFetchRef.current) {
+      skipNextFetchRef.current = false;
+      return;
+    }
 
     if (value.trim().length < MIN_QUERY_LENGTH) {
       return;
@@ -45,6 +55,7 @@ export function CityAutocompleteInput({
   }, [value, countryFilter]);
 
   const selectSuggestion = (suggestion: PlaceSuggestion) => {
+    skipNextFetchRef.current = true;
     onChange(suggestion.placeName);
     onSelect(suggestion);
     setIsOpen(false);
