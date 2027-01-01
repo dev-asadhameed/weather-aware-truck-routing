@@ -3,6 +3,8 @@ import { cautionMessage } from "../lib/recommendationDisplay";
 
 interface RouteSummaryPanelProps {
   routes: RouteSummary[];
+  selectedRouteId: string | null;
+  onSelectRoute: (routeId: string) => void;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -11,17 +13,21 @@ function formatDuration(totalSeconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
-export function RouteSummaryPanel({ routes }: RouteSummaryPanelProps) {
+export function RouteSummaryPanel({ routes, selectedRouteId, onSelectRoute }: RouteSummaryPanelProps) {
   return (
     <div className="route-summary-list">
       {routes.map((route) => {
         const arrivalEta = route.checkpoints[route.checkpoints.length - 1]?.eta;
         const banner = cautionMessage(route);
+        const isSelected = route.route_id === selectedRouteId;
 
         return (
-          <div
+          <button
             key={route.route_id}
-            className={`route-card${route.recommended ? " route-card-recommended" : ""}`}
+            type="button"
+            onClick={() => onSelectRoute(route.route_id)}
+            aria-pressed={isSelected}
+            className={["route-card", isSelected && "route-card-selected"].filter(Boolean).join(" ")}
           >
             {route.recommended && <div className="route-card-badge">Recommended route</div>}
             {banner && <div className="route-card-caution">{banner}</div>}
@@ -54,7 +60,7 @@ export function RouteSummaryPanel({ routes }: RouteSummaryPanelProps) {
                 <dd>{route.avg_risk_score.toFixed(2)}</dd>
               </div>
             </dl>
-          </div>
+          </button>
         );
       })}
     </div>

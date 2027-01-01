@@ -200,6 +200,27 @@ body {
   cursor: not-allowed;
 }
 
+.btn-content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .status-message {
   margin: 0;
   color: var(--text-muted);
@@ -256,15 +277,20 @@ body {
 }
 
 .route-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-4) var(--space-5);
 }
 
-.route-card-recommended {
-  border-color: var(--accent);
-  border-width: 2px;
+.route-card-selected {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .route-card-badge {
