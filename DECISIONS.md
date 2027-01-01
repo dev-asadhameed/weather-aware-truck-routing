@@ -55,6 +55,47 @@ account even on the free tier — friction for a take-home); OSRM public demo
 + NWS (OSRM's public server isn't meant for sustained use and gives no
 alternate-route guarantee; NWS is US-only and awkward per-checkpoint).
 
+**Geocoding — Mapbox, not Open-Meteo's own geocoding API.** Open-Meteo
+also offers a free geocoding API, but Mapbox was already a mandatory
+dependency regardless of the weather-provider choice — routing
+(`alternatives=true`) and map rendering (Mapbox GL JS) have no
+Open-Meteo equivalent at all. Given a Mapbox account/token was
+unavoidable either way, using it for geocoding too means one provider
+to integrate, one adapter/fake pair, one response shape to parse
+(including the `country_code` extraction the same-country rule in §10
+depends on) — versus a second geocoding provider for zero capability
+gain. The city-autocomplete feature (§10) follows the same logic,
+reusing Mapbox's geocoding rather than adding a third provider.
+
+**Weather provider rate limiting — per-IP (Open-Meteo), accepted as a
+free-tier trade-off.** Open-Meteo's keyless free tier rate-limits by
+source IP rather than by account. Render's free hosting tier shares
+outbound IPs across customers, so another tenant's traffic can
+occasionally exhaust the shared quota and produce a 429 on a request
+this app would otherwise make successfully (see §11 for how this was
+diagnosed and made to fail gracefully). Two account-based alternatives
+were evaluated and rejected:
+
+| | Open-Meteo (chosen) | WeatherAPI.com | OpenWeatherMap |
+|---|---|---|---|
+| Rate limiting | Per source IP | Per account | Per account |
+| Batching | ~100+ locations/request | **None on free tier** — bulk requests are Pro+/Business/Enterprise only | Up to 5 locations/request (`group` endpoint) |
+| Calls needed per search (~84 checkpoints, this project's typical case) | 1 | **~84** | ~17 |
+| Forecast granularity | Hourly | Hourly | **3-hourly** (coarser than the hourly ETA match `_hour_index` relies on) |
+
+*Rejected:* WeatherAPI.com — no free-tier batching turns 1 request per
+search into ~84, a request-fan-out rewrite rather than a provider swap.
+OpenWeatherMap — no card required and batches enough to stay well
+under its 60-calls/min limit, but trades hourly forecast granularity
+for 3-hourly, a real precision loss against what's shipped today. Both
+would also need a new adapter, a new fake, new unit tests, and
+re-verification that the risk-classification inputs still line up — a
+genuine rewrite to fix an occasional, already-gracefully-handled 502
+rather than a config change, which the brief's "prioritize correctness
+and clarity over extra features" (§1) weighs against. Kept Open-Meteo;
+the rate limit is treated as an accepted free-tier trade-off, in the
+same category as Render's cold starts and lack of SSH.
+
 **Backend processing — synchronous Django view, no task queue.**
 One request does geocode → routes → checkpoints → weather → risk →
 recommendation → response, with a Postgres-backed weather cache (keyed on
@@ -444,17 +485,15 @@ retries, honoring the response's `Retry-After` header when present and
 falling back to exponential backoff otherwise. This absorbs a transient
 shared-IP rate limit without hiding a persistent one — after
 `MAX_RETRIES` the `HTTPError` still propagates and the client still sees
-the existing, honest 502. A dedicated Open-Meteo API key or a non-shared
-egress IP (paid Render tier) would eliminate the underlying cause
-entirely but is out of scope for a free-tier assessment deployment;
-noted here as the real production fix if this app were to go further.
+the existing, honest 502 (§3 covers why this rate limit is an accepted
+trade-off rather than something eliminated outright).
 
 **Second-order bug introduced by that fix, caught the same way.** The
 first version retried 3 times with uncapped backoff (1s/2s/4s) and
 trusted `Retry-After` verbatim. Re-testing live after deploying it
 produced a *new* failure: a raw, unhandled-error HTML page (not our JSON
 502) from a request that took over 30 seconds. The real traceback
-(visible now thanks to the §11 logging fix) showed gunicorn's own
+(visible now thanks to the logging fix above) showed gunicorn's own
 `WORKER TIMEOUT` firing *inside* `time.sleep(delay)` — gunicorn's sync
 worker has a 30s default request timeout, and the retry backoff had
 pushed total request time past it, so gunicorn killed the worker
@@ -468,3 +507,8 @@ lesson generalizes: a retry/backoff fix changes a request's worst-case
 latency, and that latency has to be checked against every timeout in the
 chain (gunicorn, not just the HTTP client), not just against whether the
 retry logic is "correct" in isolation.
+
+This live debugging is also what surfaced the weather-provider and
+geocoding-provider decisions recorded in §3 — the rate limit behind this
+502 is the same one that section's provider comparison weighs against
+switching away from Open-Meteo.
