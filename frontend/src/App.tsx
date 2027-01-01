@@ -53,6 +53,7 @@ function App() {
               <RouteMap routes={routes} selectedRouteId={activeRouteId}>
                 <HeatmapLayer
                   routes={routes}
+                  selectedRouteId={activeRouteId}
                   departureTime={departureTime}
                   sliderHour={sliderHour}
                   onSliderChange={setSliderHour}

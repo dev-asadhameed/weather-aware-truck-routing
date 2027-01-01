@@ -1,11 +1,12 @@
 import { Layer, Source } from "react-map-gl/mapbox";
 
 import type { RiskLevel, RouteSummary } from "../api/types";
-import { sliderValueToForecastHour } from "../lib/forecastSlider";
+import { sliderMaxHours, sliderValueToForecastHour } from "../lib/forecastSlider";
 import { riskColor } from "../lib/riskColor";
 
 interface HeatmapLayerProps {
   routes: RouteSummary[];
+  selectedRouteId: string | null;
   departureTime: string;
   sliderHour: number;
   onSliderChange: (sliderHour: number) => void;
@@ -21,21 +22,21 @@ const RISK_WEIGHT: Record<RiskLevel, number> = {
 const MAX_RISK_WEIGHT = 5;
 
 const WINDOW_MS = 60 * 60 * 1000;
-const MAX_SLIDER_HOURS = 48;
 
-export function HeatmapLayer({ routes, departureTime, sliderHour, onSliderChange }: HeatmapLayerProps) {
-  const allCheckpoints = routes.flatMap((route) => route.checkpoints);
+export function HeatmapLayer({
+  routes,
+  selectedRouteId,
+  departureTime,
+  sliderHour,
+  onSliderChange,
+}: HeatmapLayerProps) {
+  // Scoped to the selected route alone -- otherwise a longer unselected
+  // candidate route's checkpoints raise the slider's cap (and leak into
+  // the heatmap itself) for a route the user didn't pick.
+  const selectedRoute = routes.find((route) => route.route_id === selectedRouteId) ?? null;
+  const allCheckpoints = selectedRoute ? selectedRoute.checkpoints : [];
 
-  const tripDurationHours = allCheckpoints.length
-    ? Math.ceil(
-        Math.max(
-          ...allCheckpoints.map(
-            (cp) => (new Date(cp.eta).getTime() - new Date(departureTime).getTime()) / (60 * 60 * 1000)
-          )
-        )
-      )
-    : MAX_SLIDER_HOURS;
-  const sliderMax = Math.min(MAX_SLIDER_HOURS, Math.max(tripDurationHours, 0));
+  const sliderMax = sliderMaxHours(allCheckpoints, departureTime);
 
   const slider = (
     <label
