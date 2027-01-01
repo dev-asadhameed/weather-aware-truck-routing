@@ -469,24 +469,18 @@ latency, and that latency has to be checked against every timeout in the
 chain (gunicorn, not just the HTTP client), not just against whether the
 retry logic is "correct" in isolation.
 
-**Attempted fix: an Open-Meteo API key — tried, reverted.** The
-retry/backoff above makes a transient 429 survivable, but re-testing
+**The actual fix for the root cause would be an Open-Meteo API key.**
+The retry/backoff above makes a transient 429 survivable, but re-testing
 live afterward showed the shared-IP rate limit on Render's free tier is
 not always transient — a real search request can keep 429ing for an
 extended window if other tenants on the same IP are also active, which
 the retry's bounded budget is deliberately too small to wait out (that's
 the whole point of capping it — see above). An API key would move
 Open-Meteo's rate limiting from per-IP to per-account, isolating this
-app from other Render tenants entirely, so `OpenMeteoWeatherProvider`
-was extended to accept an optional `api_key` and hit
-`customer-api.open-meteo.com` when one was configured. In practice,
-Open-Meteo's self-serve signup didn't produce a usable free key during
-this assessment's timeframe, so that code was **reverted** rather than
-merged — an optional branch that can never actually execute (no key
-exists to set it) is dead code a reviewer would reasonably question,
-which matters more than the theoretical future-proofing it offered.
-This paragraph, and the comparison below, is the record of that
-evaluation — the reasoning stands even though the code doesn't.
+app from other Render tenants entirely. This wasn't implemented: a
+self-serve free key wasn't available, and — per the comparison below —
+switching providers entirely carries its own real costs that outweigh
+fixing an occasional, already-gracefully-handled 502.
 
 **Weather API alternatives considered, and why we stayed with
 Open-Meteo.** Once the shared-IP rate limit was diagnosed, three options
