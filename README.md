@@ -91,8 +91,7 @@ environment naming) rather than relying on the platform default.
   on every push to `develop`.
 
 **Free-tier trade-offs (accepted for this assessment):**
-- Render's free instance cold-starts (~30s) after idling — worth a
-  mention if the Loom demo hits a slow first load.
+- Render's free instance cold-starts (~30s) after idling.
 - Render's free instance tier has no SSH access to the running service
   (that's a paid-tier feature) — not needed here since this is a
   stateless API with no local file state to inspect, and logs are still
