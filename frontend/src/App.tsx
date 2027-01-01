@@ -34,7 +34,6 @@ function App() {
           <TripForm onSubmit={handleSubmit} submitting={searchMutation.isPending} />
         </section>
 
-        {searchMutation.isPending && <p className="status-message">Finding routes…</p>}
         {searchMutation.isError && (
           <p className="status-message status-error" role="alert">
             {searchMutation.error instanceof Error

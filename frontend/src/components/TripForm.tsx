@@ -102,7 +102,7 @@ export function TripForm({ onSubmit, submitting = false }: TripFormProps) {
       </div>
 
       <div className="trip-form-actions">
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" loading={submitting}>
           {submitting ? "Finding routes…" : "Find routes"}
         </Button>
       </div>
