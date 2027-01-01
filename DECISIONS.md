@@ -469,19 +469,76 @@ latency, and that latency has to be checked against every timeout in the
 chain (gunicorn, not just the HTTP client), not just against whether the
 retry logic is "correct" in isolation.
 
-**Final fix: an Open-Meteo API key.** The retry/backoff above makes a
+**Attempted fix: an Open-Meteo API key.** The retry/backoff above makes a
 transient 429 survivable, but re-testing live afterward showed the
 shared-IP rate limit on Render's free tier is not always transient — a
 real search request can keep 429ing for an extended window if other
 tenants on the same IP are also active, which the retry's bounded budget
-is deliberately too small to wait out (see §11 above — that's the
-whole point of capping it). The actual fix for the root cause is
-`OpenMeteoWeatherProvider` accepting an optional `api_key`
-(`providers_factory.get_weather_provider` reads it from
-`settings.OPEN_METEO_API_KEY`); when set, requests go to
+is deliberately too small to wait out (that's the whole point of
+capping it — see above). `OpenMeteoWeatherProvider` now accepts an
+optional `api_key` (`providers_factory.get_weather_provider` reads it
+from `settings.OPEN_METEO_API_KEY`); when set, requests go to
 `customer-api.open-meteo.com` with `apikey=...` instead of the free
 `api.open-meteo.com`, which rate-limits per API key/account rather than
 per source IP — isolating us from other Render tenants entirely. Kept
 optional (`OPEN_METEO_API_KEY` unset → falls back to the free endpoint)
-so local development and tests need no account/key at all; only the
-hosted deployment needs one configured.
+so local development and tests need no account/key at all. In practice,
+Open-Meteo's self-serve signup didn't produce a usable free key during
+this assessment's timeframe, so this stays as dormant, tested,
+zero-cost-when-unused support rather than something actually deployed —
+see the alternatives comparison below for why it wasn't worth chasing
+further.
+
+**Weather API alternatives considered, and why we stayed with
+Open-Meteo.** Once the shared-IP rate limit was diagnosed, three options
+were compared before deciding to keep Open-Meteo and document the
+limitation rather than migrate:
+
+| | Open-Meteo (current) | WeatherAPI.com | OpenWeatherMap |
+|---|---|---|---|
+| Free tier | Yes, keyless | Yes, 100k calls/mo (keyed) | Yes, 1M/mo, 60/min (keyed, no card) |
+| Rate limiting | **Per source IP** (our actual problem) | Per account | Per account |
+| Batching | ~100+ locations/request | **None on free tier** — bulk requests are Pro+/Business/Enterprise only | Up to 5 locations/request (`group` endpoint) |
+| Calls needed per search (~84 checkpoints, this project's typical case) | 1 | **~84** | ~17 |
+| Forecast granularity | Hourly | Hourly | **3-hourly** (coarser — `_hour_index`'s ETA match would need to round to the nearest 3h bucket, not the nearest hour) |
+
+Both alternatives solve the actual root cause (per-account rather than
+per-IP rate limiting), but neither is a drop-in swap:
+**WeatherAPI.com** has no free-tier batching at all, turning 1 request
+per search into ~84 — a request-fan-out rewrite, not a provider swap.
+**OpenWeatherMap** is the more defensible of the two (no card, 60
+calls/min comfortably covers ~17 grouped calls/search) but trades hourly
+forecast granularity for 3-hourly, which is a real precision loss
+against what's shipped today. Both would also need a new adapter, a new
+fake, new unit tests, and re-verification that the risk-classification
+inputs (wind/rain/snow units) still line up — a genuine rewrite, not a
+config change.
+
+**Decision: keep Open-Meteo, document the limitation.** Per this
+project's standing rule (§1: "prioritize correctness and clarity over
+extra features"), a full provider migration to work around an
+occasional, gracefully-handled 502 — caused by free-tier hosting
+infrastructure, not a code defect — isn't justified. The app already
+fails honestly (a clean JSON 502, not a crash, per the fixes above) when
+this happens, and works correctly the rest of the time. This is treated
+as an accepted free-tier trade-off, in the same category as Render's
+cold starts and lack of SSH (§3).
+
+**Why geocoding didn't use Open-Meteo's own Geocoding API either.**
+Open-Meteo also offers a free geocoding API, raising the question of
+whether to consolidate everything onto one provider. It wasn't used,
+for a reason independent of the rate-limit issue above: Mapbox was
+already a mandatory dependency regardless of the weather provider
+choice, because routing (`alternatives=true` for the 3-route
+requirement) and map rendering (Mapbox GL JS) have no Open-Meteo
+equivalent at all. Given a Mapbox account/token was unavoidable either
+way, adding Open-Meteo's geocoding API on top would mean a second
+geocoding provider, a second adapter/fake pair, and a second response
+shape to parse (including `country_code` extraction for the
+same-country validation in §10) — for no capability gain, since
+Mapbox's geocoding already does the job. This is also why the
+city-autocomplete feature (§10) reused Mapbox's geocoding rather than
+introducing a third provider. In hindsight, it's a good thing
+geocoding didn't go through Open-Meteo too: every search would then add
+2 more anonymous, per-IP-limited calls to the same already-strained
+quota, making the 502 issue above worse, not better.
