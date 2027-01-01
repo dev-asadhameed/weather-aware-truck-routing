@@ -469,25 +469,24 @@ latency, and that latency has to be checked against every timeout in the
 chain (gunicorn, not just the HTTP client), not just against whether the
 retry logic is "correct" in isolation.
 
-**Attempted fix: an Open-Meteo API key.** The retry/backoff above makes a
-transient 429 survivable, but re-testing live afterward showed the
-shared-IP rate limit on Render's free tier is not always transient — a
-real search request can keep 429ing for an extended window if other
-tenants on the same IP are also active, which the retry's bounded budget
-is deliberately too small to wait out (that's the whole point of
-capping it — see above). `OpenMeteoWeatherProvider` now accepts an
-optional `api_key` (`providers_factory.get_weather_provider` reads it
-from `settings.OPEN_METEO_API_KEY`); when set, requests go to
-`customer-api.open-meteo.com` with `apikey=...` instead of the free
-`api.open-meteo.com`, which rate-limits per API key/account rather than
-per source IP — isolating us from other Render tenants entirely. Kept
-optional (`OPEN_METEO_API_KEY` unset → falls back to the free endpoint)
-so local development and tests need no account/key at all. In practice,
+**Attempted fix: an Open-Meteo API key — tried, reverted.** The
+retry/backoff above makes a transient 429 survivable, but re-testing
+live afterward showed the shared-IP rate limit on Render's free tier is
+not always transient — a real search request can keep 429ing for an
+extended window if other tenants on the same IP are also active, which
+the retry's bounded budget is deliberately too small to wait out (that's
+the whole point of capping it — see above). An API key would move
+Open-Meteo's rate limiting from per-IP to per-account, isolating this
+app from other Render tenants entirely, so `OpenMeteoWeatherProvider`
+was extended to accept an optional `api_key` and hit
+`customer-api.open-meteo.com` when one was configured. In practice,
 Open-Meteo's self-serve signup didn't produce a usable free key during
-this assessment's timeframe, so this stays as dormant, tested,
-zero-cost-when-unused support rather than something actually deployed —
-see the alternatives comparison below for why it wasn't worth chasing
-further.
+this assessment's timeframe, so that code was **reverted** rather than
+merged — an optional branch that can never actually execute (no key
+exists to set it) is dead code a reviewer would reasonably question,
+which matters more than the theoretical future-proofing it offered.
+This paragraph, and the comparison below, is the record of that
+evaluation — the reasoning stands even though the code doesn't.
 
 **Weather API alternatives considered, and why we stayed with
 Open-Meteo.** Once the shared-IP rate limit was diagnosed, three options

@@ -8,7 +8,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 MAPBOX_API_TOKEN = os.environ.get("MAPBOX_API_TOKEN", "")
-OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

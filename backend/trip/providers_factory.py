@@ -14,4 +14,4 @@ def get_route_provider() -> RouteProvider:
 
 
 def get_weather_provider() -> WeatherProvider:
-    return OpenMeteoWeatherProvider(api_key=settings.OPEN_METEO_API_KEY or None)
+    return OpenMeteoWeatherProvider()

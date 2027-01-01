@@ -124,33 +124,6 @@ def test_chunks_requests_so_the_url_never_grows_unbounded(monkeypatch):
 
 
 @responses.activate
-def test_uses_customer_api_with_key_param_when_api_key_is_configured():
-    # The free, keyless endpoint rate-limits per source IP; an API key
-    # moves rate limiting to the account instead, which isolates us from
-    # Render's shared-IP noise (see DECISIONS.md §11).
-    responses.add(
-        responses.GET,
-        open_meteo.CUSTOMER_FORECAST_URL,
-        json={
-            "hourly": {
-                "time": ["2026-01-01T00:00"],
-                "wind_speed_10m": [12.0],
-                "rain": [0.0],
-                "snowfall": [0.0],
-            }
-        },
-        status=200,
-    )
-    provider = OpenMeteoWeatherProvider(api_key="test-key-123")
-    eta = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
-    readings = provider.get_forecast([(41.85, -87.65, eta)])
-
-    assert readings[0].wind_mph == pytest.approx(12.0)
-    assert "apikey=test-key-123" in responses.calls[0].request.url
-    assert open_meteo.FREE_FORECAST_URL not in responses.calls[0].request.url
-
-
-@responses.activate
 def test_retries_on_429_then_succeeds(monkeypatch):
     # Render's free tier shares outbound IPs across tenants; Open-Meteo's
     # per-IP rate limit for unauthenticated requests can trip from someone
